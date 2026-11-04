@@ -6,7 +6,51 @@ A packaging-line inspection system: a desktop dashboard for the operator, and a 
 
 ## Stack
 
-.NET WPF · WebView2 · industrial cameras · CODESYS PLC · Modbus
+**Frontend**
+- React 18 and TypeScript, built with Vite
+- Chart.js for yield, defects, and shift trends
+- Dashboard hosted in a WebView2 window
+
+**Backend**
+- C# / .NET 10 WPF desktop host
+- SQL Server for SKUs, inspections, and shift history
+- Embedded FTP server for live camera JPEGs
+- Serilog logging and QuestPDF production reports
+
+**Languages**
+- C#
+- TypeScript
+- Structured Text (IEC 61131-3)
+- SQL
+
+**Frameworks**
+- .NET and WPF
+- React
+- Microsoft Edge WebView2
+- CODESYS
+
+**PLC**
+- Festo CECC-D, programmed in CODESYS
+- Modbus TCP server; the inspection PC is the client
+- Inputs: product sensor, E-stop, line reset, manual reject, reject-station sensor
+- Outputs: infeed run, reject solenoid, red / amber / green stack light, line-run enable
+
+**Cognex**
+- Two In-Sight cameras, front and back (IS2800 / IS3800 generation)
+- Native Mode for job load and Online
+- Modbus holding registers for the inspection result and count
+- FTP upload of each live JPEG into the dashboard
+- Jobs edited in In-Sight Vision Suite
+
+**Software**
+- Windows inspection application (this dashboard)
+- SQL Server
+- The browser line simulator in this repo
+
+**Other line hardware**
+- External camera trigger sensor, shared by both cameras
+- Reject diverter
+- Conveyor and infeed
 
 ## Run the line
 
