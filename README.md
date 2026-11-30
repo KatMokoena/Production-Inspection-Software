@@ -2,7 +2,29 @@
 
 A packaging-line inspection system for front and back labels. Two Cognex cameras inspect each pack. The PLC pairs those results to the pack on the belt and fires the reject pusher only when that pack reaches the pusher. A Windows dashboard shows the running product, live pictures, yield, and shift history.
 
-![Line demo counting 10 packs, finishing at 8 passed and 2 rejected](software-demo.gif)
+## Inspection software
+
+The dashboard below is the current app, with the line running. It feeds 10 packs: 8 pass and 2 fail on the QR code. Both fails are rejected. The count finishes at 10 inspected, 8 passed, 2 failed, 80% yield.
+
+![Inspection dashboard counting 10 packs, finishing at 8 passed and 2 failed](gifs/software-running.gif)
+
+## 3D line simulation
+
+The same line, with the PLC behaviour in 3D: belt timing, camera windows, the output delay before the pusher, cross-pack stop, air loss and air bypass, and Clear PLC queue. Click a bottle to inspect it. Drag to rotate, right-drag to pan, wheel to zoom.
+
+No install. Double-click `Open-3D.ps1`, or open `simulator/blendcor-3d-line-simulator.html` in Chrome or Edge. The page loads three.js from the internet once.
+
+The left panel feeds bottles and runs scripted scenarios (normal production, a missed camera, a double pulse, air lost, Clear PLC queue, and others). `simulator/blendcor-3d-line-simulator-50cm.html` is the same line with the reject station 50 cm after the cameras.
+
+![3D line running, bottles passing the cameras and the reject station](gifs/simulator-3d.gif)
+
+To serve both layouts:
+
+```powershell
+node simulator/serve.js
+```
+
+Then open `http://localhost:8765/` for the installed line and `http://localhost:8765/50cm` for the 50 cm trial.
 
 ## Stack
 
@@ -111,51 +133,3 @@ Connections on the dashboard: front camera, back camera, PLC, air pressure, PLC 
 | Calibrate, user accounts | | | Yes |
 
 Changing the running SKU asks for a sign-in if nobody is signed in. The belt should be empty first: packs already on it are checked against the new job.
-
-## Run the line demo
-
-No install. Double-click `Open-Demo.ps1`, or open `demo/index.html` in Chrome or Edge.
-
-The line starts on its own and feeds **10 packs** (8 good, 2 fail). **Replay 10 packs** runs that count again. **Start line** keeps the belt moving so you can inject Good, Fail, or Cross.
-
-**Lose air** holds the belt. **Air bypass** (only while air is lost) lets it run, and a failed pack is not pushed. **Clear PLC queue** forgets packs already on the belt; any of them still short of the reject sensor are pushed off. **Withhold Front** or **Withhold Back** is a camera that never answers: that pack times out and is rejected.
-
-| Counter | Result |
-| --- | --- |
-| Packs fed | 10 |
-| Seen by the product sensor | 10 |
-| Passed | 8 |
-| Failed | 2 |
-| In the reject bin | 2 |
-
-A pack stays grey until both cameras report. A fail is queued at the cameras and diverted at the pusher, downstream of the reject sensor. Good packs ahead of it stay on the belt.
-
-![Six of ten packs on the line, three already passed](screenshots/01-counting.png)
-
-![Line stopped after 10 packs, 2 in the reject bin](screenshots/02-ten-packs-counted.png)
-
-## 3D line simulation
-
-The same line, with the PLC behaviour in 3D: belt timing, camera windows, the output delay before the pusher, cross-pack stop, air loss and air bypass, and Clear PLC queue. Click a bottle to inspect it. Drag to rotate, right-drag to pan, wheel to zoom.
-
-No install. Double-click `Open-3D.ps1`, or open `simulator/blendcor-3d-line-simulator.html` in Chrome or Edge. The page loads three.js from the internet once.
-
-The left panel feeds bottles and runs scripted scenarios (normal production, a missed camera, a double pulse, air lost, Clear PLC queue, and others). `simulator/blendcor-3d-line-simulator-50cm.html` is the same line with the reject station 50 cm after the cameras.
-
-![3D line running, bottles passing the cameras and the reject station](gifs/simulator-3d.gif)
-
-To serve both layouts:
-
-```powershell
-node simulator/serve.js
-```
-
-Then open `http://localhost:8765/` for the installed line and `http://localhost:8765/50cm` for the 50 cm trial.
-
-## Dashboard
-
-Recorded from the latest published app, Blendcor Label Inspection v1.1. The clip walks the admin screens: dashboard, comparison, SKU config, line timing, Calibrate, connections, and live images.
-
-On this PC the cameras and the PLC are not connected, so the counts stay at zero and those lights are offline. The pages are the current software.
-
-![Latest inspection app: dashboard, comparison, SKU config, timing, Calibrate, connections, live images](gifs/software-app.gif)
