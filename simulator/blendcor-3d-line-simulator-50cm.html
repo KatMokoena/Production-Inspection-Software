@@ -1,0 +1,1617 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blendcor 3D Line Simulator — 50 cm reject trial</title>
+<style>
+:root{--bg:#0f1318;--panel:#161c23;--panel2:#1c242d;--line:#2a343f;--text:#dbe3ea;--mut:#8796a5;--acc:#4aa8ff;--ok:#3ecf74;--warn:#f2b632;--bad:#ff5a5a;--purple:#b48cff;
+--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:13px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;overflow:hidden}
+#app{display:grid;grid-template-columns:300px 1fr 340px;height:100vh}
+.side{background:var(--panel);overflow-y:auto;border-right:1px solid var(--line)}
+.side.right{border-right:0;border-left:1px solid var(--line)}
+#center{position:relative;overflow:hidden;display:flex;flex-direction:column;min-width:0}
+#view{position:relative;flex:1;min-height:0}
+#view canvas{display:block;width:100%;height:100%;cursor:grab}
+#tags{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.tag{position:absolute;transform:translate(-50%,-100%);font:600 10px/1.2 var(--mono);padding:2px 4px;border-radius:4px;background:rgba(15,19,24,.82);border:1px solid var(--line);white-space:nowrap;color:var(--text)}
+.tag.pass{border-color:var(--ok)}.tag.fail{border-color:var(--bad);color:#ffc7c7}.tag.timeout{border-color:var(--warn);color:#ffe3a3}.tag.cross{border-color:var(--purple);color:#e2d2ff}
+.tag.sel{outline:2px solid var(--acc)}
+.slabel{position:absolute;transform:translate(-50%,-50%);font:600 10px/1.2 system-ui;color:#c9d6e2;background:rgba(10,14,18,.65);padding:2px 5px;border-radius:3px;white-space:nowrap}
+.slabel b{color:var(--acc);font-weight:600}
+#hud{position:absolute;left:10px;top:10px;display:flex;gap:6px;flex-wrap:wrap;pointer-events:auto}
+#hud button{background:rgba(22,28,35,.9)}
+#banner{position:absolute;left:50%;top:52px;transform:translateX(-50%);padding:6px 14px;border-radius:6px;font-weight:700;letter-spacing:.3px;display:none}
+#bottom{height:200px;display:grid;grid-template-columns:1fr 300px;min-height:0;border-top:1px solid var(--line);background:var(--panel)}
+#logwrap{display:flex;flex-direction:column;min-height:0}#loghead{display:flex;gap:6px;padding:6px 10px 4px}#log{overflow-y:auto;font:11px/1.45 var(--mono);padding:0 10px 6px;flex:1;min-height:0}
+#log div{white-space:nowrap}
+#log .warn{color:var(--warn)}#log .bad{color:var(--bad)}#log .t{color:var(--mut);margin-right:8px}
+#inspector{border-left:1px solid var(--line);padding:8px 10px;overflow-y:auto}
+h2{font-size:11px;text-transform:uppercase;letter-spacing:.8px;color:var(--mut);margin:0;padding:10px 12px 6px;display:flex;justify-content:space-between;align-items:center;cursor:pointer;user-select:none}
+h2::after{content:"▾";font-size:10px}h2.closed::after{content:"▸"}
+.sec{padding:0 12px 10px;border-bottom:1px solid var(--line)}
+.sec.closed{display:none}
+.row{display:flex;gap:6px;align-items:center;margin:5px 0;flex-wrap:wrap}
+.row label{flex:1;color:var(--mut)}
+button{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:5px;padding:5px 8px;font:inherit;cursor:pointer}
+button:hover{border-color:#3d4b59}button.on{background:#17324a;border-color:var(--acc)}
+button.pri{background:#1d4f2e;border-color:#2f7a48}button.stop{background:#4a1d1d;border-color:#7a2f2f}
+button.armed{background:#4a3a12;border-color:var(--warn)}
+button:disabled{opacity:.45;cursor:default}
+.grow{flex:1}
+input[type=range]{width:100%;accent-color:var(--acc)}
+.sl{margin:6px 0}.sl .hd{display:flex;justify-content:space-between;color:var(--mut);font-size:12px}.sl .hd span:last-child{color:var(--text);font-family:var(--mono)}
+.note{color:var(--mut);font-size:11.5px;margin:4px 0}
+.tog{display:flex;align-items:center;gap:8px;margin:5px 0;cursor:pointer;color:var(--text)}
+.tog input{accent-color:var(--acc)}
+select{width:100%;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:5px;padding:5px}
+.io{display:grid;grid-template-columns:12px 1fr auto;gap:2px 8px;align-items:center;font-size:12px}
+.led{width:10px;height:10px;border-radius:50%;background:#2b343d;border:1px solid #3a4651}
+.led.on{background:var(--ok);box-shadow:0 0 6px var(--ok);border-color:var(--ok)}
+.led.r.on{background:var(--bad);box-shadow:0 0 6px var(--bad);border-color:var(--bad)}
+.led.a.on{background:var(--warn);box-shadow:0 0 6px var(--warn);border-color:var(--warn)}
+.addr{font:11px var(--mono);color:var(--mut)}
+table{width:100%;border-collapse:collapse;font:11.5px var(--mono)}
+td,th{padding:2px 4px;text-align:left;border-bottom:1px solid #222b34}th{color:var(--mut);font-weight:500}
+td.v{text-align:right}td.chg{color:var(--acc)}
+.chips{display:flex;flex-wrap:wrap;gap:3px;min-height:20px}
+.chip{font:11px var(--mono);padding:1px 5px;border-radius:3px;background:var(--panel2);border:1px solid var(--line)}
+.chip.r{border-color:var(--bad);color:#ffc7c7}
+.score{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.score div{background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:6px 8px}
+.score b{display:block;font:600 18px var(--mono)}.score span{color:var(--mut);font-size:11px}
+.score .badc b{color:var(--bad)}.score .okc b{color:var(--ok)}
+.status{display:flex;gap:12px;align-items:center}
+.tower{display:flex;flex-direction:column;gap:3px}
+.tower i{width:28px;height:16px;border-radius:3px;background:#2a2f35;display:block}
+.tower i.r.on{background:#ff3b3b;box-shadow:0 0 12px #ff3b3b}.tower i.a.on{background:#ffb020;box-shadow:0 0 12px #ffb020}.tower i.g.on{background:#2fe06a;box-shadow:0 0 12px #2fe06a}
+.kv{font-size:12px;line-height:1.6}.kv b{font-weight:600}
+.res div{margin:3px 0}.res .ok{color:var(--ok)}.res .no{color:var(--bad)}
+.fixbox{background:var(--panel2);border:1px solid var(--line);border-left:3px solid var(--warn);border-radius:5px;padding:6px 8px;margin:6px 0;font-size:11.5px;line-height:1.45}
+.fixbox .fixlbl{color:var(--acc);font-weight:600}.res table td,.res table th{font-size:11px}
+.sub{font-size:11px;color:var(--mut);text-transform:uppercase;letter-spacing:.6px;margin:10px 0 4px}
+#help{position:absolute;right:10px;bottom:10px;font-size:11px;color:var(--mut);background:rgba(15,19,24,.75);padding:4px 8px;border-radius:4px;pointer-events:none}
+#loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--mut)}
+@media (max-width:1100px){#app{grid-template-columns:260px 1fr 290px}}
+@media (max-width:820px){#app{grid-template-columns:1fr;grid-template-rows:auto auto auto;height:auto}html,body{overflow:auto}
+ #center{order:-1;height:auto}#view{height:52vh;flex:none}#bottom{height:auto;grid-template-columns:1fr}#log{max-height:170px}#inspector{border-left:0;border-top:1px solid var(--line)}#help{display:none}.side{border:0;max-height:none}}
+</style>
+</head>
+<body>
+<div style="position:fixed;top:0;left:50%;transform:translateX(-50%);z-index:50;background:#9a4e32;color:#fff;font:700 12px/1.4 'Segoe UI',sans-serif;padding:4px 14px;border-radius:0 0 8px 8px;letter-spacing:.03em">TRIAL LAYOUT · reject station 50 cm after the cameras · reject window 1600–2000 ms · not the installed line</div>
+<div id="app">
+ <aside class="side" id="left"></aside>
+ <main id="center">
+  <div id="view"><div id="loading">Loading 3D engine…</div><div id="tags"></div>
+   <div id="hud"></div><div id="banner"></div>
+   <div id="help">Drag: rotate · Right-drag / Shift-drag: pan · Wheel: zoom · Click a bottle to inspect it</div></div>
+  <div id="bottom"><div id="logwrap"><div id="loghead"></div><div id="log"></div></div><div id="inspector"></div></div>
+ </main>
+ <aside class="side right" id="right"></aside>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+/* Blendcor Label Inspection — simulation core (single PLC logic)
+ *
+ * PLC: statement-by-statement port of the CODESYS project
+ *   PLC Program/CODE/1BlendcorInspection.project, with line-logic fixes F1–F8 applied 19 Nov 2026
+ *   (PLC_PRG, FB_RejectQueue + Contains, FB_CameraPairTracked, FB_LineStop_Crosspack,
+ *   FB_StackLight, FB_PcLinkWatchdog, GVL_Modbus, GVL_CameraResults). See
+ *   PLC Program/CODE/FIX-LINE-LOGIC-2026-11-19.md. PLC_PRG is the only program in MainTask.
+ *   Modbus slave: input registers 0–5 (status, sequence, trigger count, queue depth, alarms,
+ *   purged); holding registers 10–21, 22–35 (camera config), 36 (infeed), 38–43 (tracking settings:
+ *   HR_CamWindowMin/Max, HR_RejWindowMin/Max, HR_PitchLockoutMs, HR_RejectPulseMaxMs).
+ * PC app: Software/Blendcor.LabelInspection/Services/Plc/PlcLineCoordinator.cs (19 Nov 2026,
+ *   reads input registers 0–5, logs and shows PLC alarms, writes 38–43 from Settings → Line timing and
+ *   caps HR18 at the pulse ceiling), ProductionSettings.AutoRejectOnFail = false.
+ * Cameras: trigger from their own sensors; Cognex In-Sight jobs take about 360 ms (site figure) to
+ *   publish Overall (HR 7005) and Count (HR 7006); the PLC Modbus master reads them every 20 ms.
+ *   Results also go to the PC over TCP. Camera window defaults 750–1375 ms: start = 800 travel - 50 (no camera time: the belt clock
+ *   stops during a stop while the camera keeps processing; not lower, or a pack that has not reached the
+ *   camera takes a shifted result after a late burst), end = 800 + 360 + 15 + 200.
+ *
+ * Earlier multi-version models ("today" vs fixes) are archived in
+ * Testing/archive/2026-11-19-multi-variant-model/.
+ */
+(function (root) {
+'use strict';
+
+const U16 = v => ((v % 65536) + 65536) % 65536;
+const U32 = v => v >>> 0;
+
+/* ---------------- IEC standard blocks ---------------- */
+class R_TRIG { constructor() { this.M = false; this.Q = false; }
+  call(CLK) { this.Q = CLK && !this.M; this.M = CLK; } }
+class F_TRIG { constructor() { this.M = false; this.Q = false; }
+  call(CLK) { this.Q = !CLK && this.M; this.M = CLK; } }
+
+class TON { constructor() { this.Q = false; this.ET = 0; this.st = 0; this.on = false; }
+  call(IN, PT, now) {
+    if (!IN) { this.on = false; this.Q = false; this.ET = 0; return; }
+    if (!this.on) { this.on = true; this.st = now; }
+    const et = U32(now - this.st);
+    if (et >= PT) { this.Q = true; this.ET = PT; } else { this.Q = false; this.ET = et; }
+  } }
+
+class TOF { constructor() { this.Q = false; this.st = 0; this.off = false; }
+  call(IN, PT, now) {
+    if (IN) { this.Q = true; this.off = false; return; }
+    if (!this.Q) return;
+    if (!this.off) { this.off = true; this.st = now; }
+    if (U32(now - this.st) >= PT) { this.Q = false; this.off = false; }
+  } }
+
+/* wrap-safe UINT sequence compare: a is before b */
+const seqBefore = (a, b) => { const d = U16(b - a); return d > 0 && d < 32768; };
+
+/* MsToTime: TIME is modelled as integer milliseconds */
+function MsToTime(Ms, DefaultMs) { let useMs = Ms; if (useMs < 10) useMs = DefaultMs; return useMs; }
+
+/* ---------------- GVLs ---------------- */
+const K = {
+  PLC_STATUS_RUN_ENABLE: 0x0001, PLC_STATUS_TRIGGER_PULSE: 0x0002,
+  PLC_STATUS_REJECT_QUEUE_FULL: 0x0004, PLC_STATUS_AIR_PRESSURE_OK: 0x0008, PLC_STATUS_AIR_BYPASS: 0x0010,
+  PLC_ALARM_REJECT_ESCAPED: 0x0001, PLC_ALARM_RESULT_LOST: 0x0002, PLC_ALARM_UNTRACKED_PACK: 0x0008,
+  STACK_OFF: 0, STACK_GREEN: 1, STACK_AMBER: 2, STACK_RED: 3,
+  REJECT_REASON_NONE: 0, REJECT_REASON_INSPECTION: 1, REJECT_REASON_TIMEOUT: 2, REJECT_REASON_CROSSPACK: 3,
+  PC_STATUS_READY: 0x0001, PC_STATUS_ALL_HEALTHY: 0x0002, PC_STATUS_FRONT_CAM: 0x0004,
+  PC_STATUS_BACK_CAM: 0x0008, PC_STATUS_DATABASE: 0x0010,
+};
+const REASON_TXT = { 0: 'none', 1: 'inspection', 2: 'timeout', 3: 'cross-pack' };
+
+/* GVL_Modbus holding registers 22–35: camera Modbus config pushed by the PC every poll */
+const CAM_CFG_REGS = ['HR_FrontCamIp0', 'HR_FrontCamIp1', 'HR_FrontCamIp2', 'HR_FrontCamIp3', 'HR_FrontCamModbusPort',
+  'HR_FrontOverallModbusReg', 'HR_FrontCountModbusReg', 'HR_BackCamIp0', 'HR_BackCamIp1', 'HR_BackCamIp2', 'HR_BackCamIp3',
+  'HR_BackCamModbusPort', 'HR_BackOverallModbusReg', 'HR_BackCountModbusReg'];
+
+function makeGVL() {
+  return {
+    io: { DI_ExternalProductTrigger: true, DI_EmergencyStop_OK: true, DI_ResetLineStop: false,
+      DI_ManualRejectTest: false, DI_RejectSensor: true, DI_AirPressureOK: true,
+      DO_InfeedRun: false, DO_CameraTriggerBack: false, DO_RejectSolenoid: false,
+      DO_StackLight_Red: false, DO_StackLight_Amber: false, DO_StackLight_Green: false,
+      DO_LineRunEnable: false, DO_SystemReady: false },
+    mb: { HR_PlcStatus: 0, HR_PlcActiveSequence: 0, HR_PlcTriggerCount: 0, HR_PlcRejectQueueDepth: 0,
+      HR_PcStatus: 0, HR_StackLightMode: 2, HR_RejectCommand: 0, HR_LineStopCommand: 0,
+      HR_RejectReason: 0, HR_LastSequence: 0, HR_TransactionTimeoutMs: 1000,
+      HR_CameraTriggerPulseMs: 30, HR_RejectPulseMs: 200, HR_RejectOutputDelayMs: 50,
+      HR_PcHeartbeat: 0, HR_LineResetCommand: 0, HR_InfeedRunCommand: 0, HR_AirBypassCommand: 0, HR_ClearQueueCommand: 0,
+      HR_FrontCamIp0: 192, HR_FrontCamIp1: 168, HR_FrontCamIp2: 1, HR_FrontCamIp3: 205, HR_FrontCamModbusPort: 502,
+      HR_FrontOverallModbusReg: 0, HR_FrontCountModbusReg: 1,
+      HR_BackCamIp0: 192, HR_BackCamIp1: 168, HR_BackCamIp2: 1, HR_BackCamIp3: 206, HR_BackCamModbusPort: 502,
+      HR_BackOverallModbusReg: 0, HR_BackCountModbusReg: 1,
+      /* line-logic fix settings (GVL_Modbus; planned HR38–43, not mapped yet → defaults) */
+      HR_CamWindowMinMs: 750, HR_CamWindowMaxMs: 1375, HR_RejWindowMinMs: 3100, HR_RejWindowMaxMs: 3500,
+      HR_PitchLockoutMs: 120, HR_RejectPulseMaxMs: 300,
+      /* PLC → PC diagnostics, input registers 4 and 5 (queue depth is input register 3) */
+      HR_PlcAlarms: 0, HR_PurgedRejects: 0,
+      /* F13 calibration records, input registers 6–11 */
+      IR_CalSampleCount: 0, IR_CalFrontMs: 0, IR_CalBackMs: 0, IR_CalRejectMs: 0, IR_CalBlockMs: 0, IR_CalChatterCount: 0 },
+    lt: { DefaultCameraTriggerPulseMs: 30, DefaultRejectPulseMs: 200, DefaultRejectOutputDelayMs: 50,
+      TriggerDebounceMs: 5, PcHeartbeatTimeoutMs: 500 },
+    cr: { EnablePlcCameraReject: true, FrontOverall: 0, FrontInspectCount: 0, BackOverall: 0, /* project GVL_CameraResults init = 0 */
+      BackInspectCount: 0, FrontTag: 0, BackTag: 0, LastPairSequence: 0, LastPairOutcome: 0, PendingCount: 0 },
+  };
+}
+
+/* ---------------- Function blocks ---------------- */
+/* FB_RejectOutput: the queue owns pulse timing; this block is a plain OR. */
+class FB_RejectOutput {
+  constructor(g) { this.g = g; this.Active = false; }
+  call(RejectCommand, ManualTest /*, MinPulse */) {
+    this.g.io.DO_RejectSolenoid = RejectCommand || ManualTest;
+    this.Active = this.g.io.DO_RejectSolenoid;
+  }
+}
+
+/* FB_RejectQueue (F2): keyed by sequence. Port of the CODESYS ST: unordered compact list; on an
+   arrival, fire if the arriving sequence is anywhere in the queue and purge entries for packs
+   already past the eye (UINT wrap-safe). FireLineStop for cross-pack; hold for MinPulse. */
+class FB_RejectQueue {
+  constructor(g, hooks) {
+    this.g = g; this.hooks = hooks; this.SIZE = 32; this.qSeq = new Array(32).fill(0); this.qReason = new Array(32).fill(0);
+    this.count = 0; this.rejectHold = false; this.tonReset = false; this.tonHold = new TON();
+    this.fbReject = new FB_RejectOutput(g);
+    this.QueueDepth = 0; this.QueueOverflow = false; this.LastFiredSequence = 0; this.LastFiredReason = 0;
+    this.FireLineStop = false; this.RejectActive = false; this.PurgedCount = 0;
+    this.pendUsed = [false, false, false, false]; this.pendDue = [0, 0, 0, 0]; this.pendStop = [false, false, false, false];   /* F12 */
+  }
+  call(EnqueueCommand, EnqueueSequence, EnqueueReason, RejectSensor, ArrivedSequence, ManualTest, MinPulse, now, ClearAll, ForceFire, BeltClock, OutputDelayMs) {
+    this.FireLineStop = false; let armFire = false, fireNow = false, armStop = false;
+    /* F10: Clear PLC queue (admin) empties the queue; a pulse already firing finishes its hold */
+    if (ClearAll) { if (this.count) this.hooks.ev('queueCleared', { n: this.count }); this.count = 0; this.QueueOverflow = false; }
+    if (EnqueueCommand) {
+      if (this.count < this.SIZE) {
+        this.qSeq[this.count] = EnqueueSequence; this.qReason[this.count] = EnqueueReason; this.count++; this.QueueOverflow = false;
+      } else { this.QueueOverflow = true; this.hooks.ev('queueOverflow', { seq: EnqueueSequence }); }
+    }
+    if (RejectSensor && ArrivedSequence !== 0) {
+      let hit = false, j = 0; const head = this.count > 0 ? this.qSeq[0] : 0, had = this.count;
+      for (let i = 0; i < this.count; i++) {
+        const seqAge = U16(ArrivedSequence - this.qSeq[i]);
+        if (!hit && this.qSeq[i] === ArrivedSequence) {
+          hit = true; this.LastFiredSequence = this.qSeq[i]; this.LastFiredReason = this.qReason[i];
+          if (this.qReason[i] === K.REJECT_REASON_CROSSPACK) armStop = true;   /* F12: line stop when the pusher fires */
+        } else if (seqAge > 0 && seqAge < 32768) {
+          this.PurgedCount = U16(this.PurgedCount + 1); this.hooks.ev('queueStale', { seq: this.qSeq[i] });
+        } else { this.qSeq[j] = this.qSeq[i]; this.qReason[j] = this.qReason[i]; j++; }
+      }
+      this.count = j;
+      if (hit) {
+        armFire = true;   /* F12: fire after the output delay */
+        this.hooks.ev('fire', { seq: this.LastFiredSequence, reason: this.LastFiredReason, stop: armStop });
+      } else if (had > 0) this.hooks.ev('noMatch', { head, arrived: ArrivedSequence });
+    }
+    /* F10: fail-safe after a clear: an untracked pack at the eye is pushed off */
+    if (ForceFire) { armFire = true; this.hooks.ev('fireUntracked', {}); }
+    /* F12 (28 Nov 2026): reject output delay, in belt-running ms (pauses while the conveyor is stopped). 0 = fire at once. */
+    if (armFire) {
+      let placed = false;
+      for (let q = 0; q < 4; q++) if (!placed && !this.pendUsed[q]) { this.pendUsed[q] = true; this.pendDue[q] = U32(BeltClock + (OutputDelayMs | 0)); this.pendStop[q] = armStop; placed = true; }
+      if (!placed) { fireNow = true; if (armStop) this.FireLineStop = true; }   /* all 4 slots busy: fire now rather than lose the reject */
+    }
+    for (let q = 0; q < 4; q++) if (this.pendUsed[q] && U32(BeltClock - this.pendDue[q]) < 2147483648) { this.pendUsed[q] = false; fireNow = true; if (this.pendStop[q]) { this.FireLineStop = true; this.pendStop[q] = false; } }
+    if (fireNow) { this.rejectHold = true; this.tonReset = true; this.hooks.ev('push', {}); }
+    if (this.tonReset) { this.tonHold.call(false, MinPulse, now); this.tonReset = false; }
+    else { this.tonHold.call(this.rejectHold, MinPulse, now); if (this.tonHold.Q) this.rejectHold = false; }
+    this.fbReject.call(this.rejectHold, ManualTest, MinPulse);
+    this.QueueDepth = this.count;
+    this.RejectActive = this.fbReject.Active;
+  }
+  /* METHOD Contains */
+  Contains(Seq) { for (let k = 0; k < this.count; k++) if (this.qSeq[k] === Seq) return true; return false; }
+  contents() { return this.qSeq.slice(0, this.count); }
+  reasons() { return this.qReason.slice(0, this.count); }
+}
+
+class FB_StackLight {
+  constructor(g) { this.g = g; this.RedOn = false; this.AmberOn = false; this.GreenOn = false; }
+  call(Mode) {
+    this.RedOn = false; this.AmberOn = false; this.GreenOn = false;
+    switch (Mode) { case K.STACK_GREEN: this.GreenOn = true; break; case K.STACK_AMBER: this.AmberOn = true; break;
+      case K.STACK_RED: this.RedOn = true; break; }
+    this.g.io.DO_StackLight_Red = this.RedOn; this.g.io.DO_StackLight_Amber = this.AmberOn; this.g.io.DO_StackLight_Green = this.GreenOn;
+  }
+}
+
+class FB_LineStop_Crosspack {
+  constructor(g) { this.g = g; this.stopLatched = false; this.resetEdge = new R_TRIG(); this.RunEnable = false; this.Stopped = false; }
+  call(LineStopCommand, EstopOK, ResetRequest) {
+    const g = this.g;
+    if (LineStopCommand) this.stopLatched = true;
+    this.resetEdge.call(ResetRequest);
+    if (this.resetEdge.Q) this.stopLatched = false;
+    this.Stopped = this.stopLatched || !EstopOK;
+    this.RunEnable = !this.Stopped;
+    g.io.DO_LineRunEnable = this.RunEnable;
+    if (this.RunEnable) g.mb.HR_PlcStatus |= K.PLC_STATUS_RUN_ENABLE; else g.mb.HR_PlcStatus &= ~K.PLC_STATUS_RUN_ENABLE;
+    g.io.DO_SystemReady = this.RunEnable && ((g.mb.HR_PcStatus & K.PC_STATUS_READY) !== 0);
+  }
+}
+
+class FB_PcLinkWatchdog {
+  constructor() { this.lastHeartbeat = 0; this.tonStale = new TON(); this.firstScan = true; this.Online = false; }
+  call(Heartbeat, TimeoutMs, now) {
+    if (this.firstScan) { this.lastHeartbeat = Heartbeat; this.firstScan = false; this.Online = false; }
+    if (Heartbeat !== this.lastHeartbeat) {
+      this.lastHeartbeat = Heartbeat; this.tonStale.call(false, 0, now); this.Online = true;
+    } else {
+      this.tonStale.call(true, MsToTime(TimeoutMs, 500), now);
+      if (this.tonStale.Q) this.Online = false;
+    }
+  }
+}
+
+/* FB_CameraPairTracked (F3/F5) — replaces FB_CameraPairDecision in the CODESYS project.
+   Each unit is stamped with the belt-running clock when the product sensor sees it.
+   A camera result may only attach to a unit whose travel since the product sensor is inside
+   the commissioned window [CamWinMin, CamWinMax]. A unit that passes CamWinMax without a
+   result for a side is marked MISSING (9) for that side and decided TIMEOUT → reject.
+   Ordering uses travel, not TIME(), so the 49.7-day TIME() rollover cannot reorder units. */
+const MISSING = 9;
+class FB_CameraPairTracked {
+  constructor(g, hooks) {
+    this.g = g; this.hooks = hooks; const n = 32;
+    this.used = new Array(n).fill(false); this.seq = new Array(n).fill(0); this.stamp = new Array(n).fill(0);
+    this.hasF = new Array(n).fill(false); this.hasB = new Array(n).fill(false); this.codeF = new Array(n).fill(1); this.codeB = new Array(n).fill(1);
+    this.lastFrontCount = 0; this.lastBackCount = 0; this.init = false;
+    this.EnqueueReject = false; this.RejectSequence = 0; this.RejectReason = 0; this.RequestLineStop = false;
+    this.PendingCount = 0; this.LastSequence = 0; this.LastOutcome = 0;
+  }
+  call(Enable, OpenNewUnit, Sequence, FrontOverall, BackOverall, FrontCount, BackCount, ForceClose, ForceCloseSequence, BeltClock, WinMin, WinMax, FrontTag, BackTag, ClearAll) {
+    const s = this; let i;
+    /* F10: Clear PLC queue: drop every open unit and re-read the camera counters as the new start */
+    if (ClearAll) { for (i = 0; i < 32; i++) s.used[i] = false; s.init = false; }
+    s.EnqueueReject = false; s.RejectSequence = 0; s.RejectReason = 0; s.RequestLineStop = false; s.CountJumpAlarm = false;
+    const travel = k => U32(BeltClock - s.stamp[k]);
+    if (OpenNewUnit && Sequence !== 0) {
+      let f = -1; for (i = 0; i < 32; i++) if (!s.used[i] && f < 0) f = i;
+      if (f >= 0) { s.used[f] = true; s.seq[f] = Sequence; s.stamp[f] = BeltClock; s.hasF[f] = false; s.hasB[f] = false; s.codeF[f] = 1; s.codeB[f] = 1; }
+      else s.hooks.ev('slotsFull', { seq: Sequence });
+    }
+    if (!s.init) { s.lastFrontCount = FrontCount; s.lastBackCount = BackCount; s.init = true; }
+    /* expire sides that are past the window */
+    for (i = 0; i < 32; i++) if (s.used[i] && travel(i) > WinMax) {
+      if (!s.hasF[i]) { s.hasF[i] = true; s.codeF[i] = MISSING; s.hooks.ev('sideMissing', { side: 'F', seq: s.seq[i] }); }
+      if (!s.hasB[i]) { s.hasB[i] = true; s.codeB[i] = MISSING; s.hooks.ev('sideMissing', { side: 'B', seq: s.seq[i] }); }
+    }
+    const attach = (side, Count, Overall, Tag) => {
+      const lastK = side === 'F' ? 'lastFrontCount' : 'lastBackCount';
+      if (Count === s[lastK]) return;
+      if (U16(Count - s[lastK]) > 1 && s[lastK] !== 0) s.CountJumpAlarm = true;   /* two results inside one master read */
+      s[lastK] = Count; if (Count === 0) return;
+      const has = side === 'F' ? s.hasF : s.hasB, code = side === 'F' ? s.codeF : s.codeB;
+      let best = -1, bt = -1;
+      if (Tag !== undefined) { for (i = 0; i < 32; i++) if (s.used[i] && !has[i] && Tag !== 0 && s.seq[i] === Tag) best = i; }
+      else for (i = 0; i < 32; i++) if (s.used[i] && !has[i]) { const tr = travel(i); if (tr >= WinMin && tr <= WinMax && tr > bt) { best = i; bt = tr; } }
+      if (best >= 0) { has[best] = true; code[best] = Overall; s.hooks.ev('attach', { side, seq: s.seq[best], code: Overall, count: Count }); }
+      else s.hooks.ev('orphan', { side, code: Overall });
+    };
+    attach('F', FrontCount, FrontOverall, FrontTag); attach('B', BackCount, BackOverall, BackTag);
+    const judge = (k, forced) => { const cF = s.codeF[k], cB = s.codeB[k];
+      if ((s.hasF[k] && cF === 2) || (s.hasB[k] && cB === 2)) return [4, K.REJECT_REASON_CROSSPACK, true, forced];
+      if ((s.hasF[k] && cF === 0) || (s.hasB[k] && cB === 0)) return [2, K.REJECT_REASON_INSPECTION, true, false];
+      if (forced || cF === MISSING || cB === MISSING) return [3, K.REJECT_REASON_TIMEOUT, true, false];
+      return [1, K.REJECT_REASON_NONE, false, false]; };
+    let dec = -1, res = null, forced = false;
+    if (ForceClose && ForceCloseSequence !== 0) for (i = 0; i < 32; i++) if (dec < 0 && s.used[i] && s.seq[i] === ForceCloseSequence) { dec = i; forced = true; res = judge(i, true); }
+    if (dec < 0) { let bt = -1; for (i = 0; i < 32; i++) if (s.used[i] && s.hasF[i] && s.hasB[i] && travel(i) > bt) { dec = i; bt = travel(i); } if (dec >= 0) res = judge(dec, false); }
+    if (dec >= 0) {
+      const [outcome, reason, rej, stop] = res;
+      s.LastSequence = s.seq[dec]; s.LastOutcome = outcome;
+      s.hooks.ev('decide', { seq: s.LastSequence, outcome, reason, forced, hasF: s.hasF[dec] && s.codeF[dec] !== MISSING, hasB: s.hasB[dec] && s.codeB[dec] !== MISSING, codeF: s.codeF[dec], codeB: s.codeB[dec] });
+      s.used[dec] = false;
+      if (Enable && rej) { s.EnqueueReject = true; s.RejectSequence = s.LastSequence; s.RejectReason = reason; }
+      if (Enable && stop) s.RequestLineStop = true;
+    }
+    let pend = 0; for (i = 0; i < 32; i++) if (s.used[i]) pend++; s.PendingCount = pend;
+  }
+  slots() { const a = []; for (let i = 0; i < 32; i++) if (this.used[i]) a.push({ idx: i, seq: this.seq[i],
+    F: this.hasF[i] ? this.codeF[i] : null, B: this.hasB[i] ? this.codeB[i] : null, waiting: null, open: this.stamp[i] });
+    return a.sort((x, y) => U32(x.open - y.open) < 2147483648 ? (x.open === y.open ? 0 : 1) : -1); }
+}
+
+/* ---------------- PLC_PRG (port of the CODESYS project, fixes F1–F8) ---------------- */
+class PLC_PRG {
+  constructor(g, hooks) {
+    this.g = g; this.hooks = hooks;
+    this.trigSensor = new R_TRIG(); this.tmrProductTrig = new TON(); this.debouncedTrig = false; this.sequenceCounter = 0;
+    this.rejectPulseMs = 0; this.rejectPulseTime = 0;
+    this.trigRejectSensor = new R_TRIG(); this.tmrRejectSensor = new TON(); this.debouncedRejectSens = false;
+    this.BELT_SIZE = 32; this.beltSeq = new Array(32).fill(0); this.beltStamp = new Array(32).fill(0);
+    this.beltHead = 0; this.beltTail = 0; this.beltCount = 0;
+    this.packAtReject = false; this.seqAtReject = 0;
+    this.fbRejectQueue = new FB_RejectQueue(g, hooks); this.fbStack = new FB_StackLight(g);
+    this.fbLineStop = new FB_LineStop_Crosspack(g); this.fbPcWatchdog = new FB_PcLinkWatchdog();
+    this.fbCameraPair = new FB_CameraPairTracked(g, hooks);
+    this.lastRejectCommand = 0; this.enqueueReject = false; this.enqueueFromPc = false;
+    this.stackMode = 0; this.lineStopFromCameras = false; this.resetReq = false; this.resetLineEdge = new R_TRIG();
+    this.infeedLatch = false; this.infeedWasOnline = false; this.infeedSawRun = false; this.infeedArmed = false;
+    this.infeedCmdFromPc = false; this.tonInfeedSettle = new TON();
+    this.tonAirBack = new TON(); this.airBypassActive = false; this.airOkEff = true;
+    this.clearQueue = false; this.clearFailSafe = false; this.clearFailSafeUntil = 0; this.forceFireUntracked = false;
+    this.beltClock = 0; this.lastScanTime = 0; this.scanInit = false; this.lastEdgeClock = 0; this.edgeSeen = false;
+    this.productEdge = false; this.useTags = false; this.camWinMax = 0;
+    /* F13 calibration records */
+    this.beltFrontMs = new Array(32).fill(0); this.beltBackMs = new Array(32).fill(0); this.beltBlockMs = new Array(32).fill(0);
+    this.calFrontLast = 0; this.calBackLast = 0; this.calCountInit = false; this.calBlockOpen = false; this.calBlockIdx = 0; this.calBlockStart = 0;
+    this.trigProductEnd = new F_TRIG(); this.calHead = 0; this.calCount = 0;
+  }
+  run(now) {
+    const p = this, g = this.g, io = g.io, mb = g.mb, lt = g.lt, cr = g.cr;
+
+    /* Range guards for the fix settings (HR38-43 once mapped). */
+    if (mb.HR_CamWindowMaxMs <= mb.HR_CamWindowMinMs) { mb.HR_CamWindowMinMs = 750; mb.HR_CamWindowMaxMs = 1375; }
+    if (mb.HR_RejWindowMaxMs <= mb.HR_RejWindowMinMs) { mb.HR_RejWindowMinMs = 3100; mb.HR_RejWindowMaxMs = 3500; }
+    if (mb.HR_PitchLockoutMs > 1000) mb.HR_PitchLockoutMs = 120;
+    if (mb.HR_RejectOutputDelayMs > 1000) mb.HR_RejectOutputDelayMs = 0;   /* F12 */
+
+    p.rejectPulseMs = mb.HR_RejectPulseMs;
+    if (p.rejectPulseMs < 50) p.rejectPulseMs = lt.DefaultRejectPulseMs;
+    /* F7: never hold the pusher out longer than one pack pitch */
+    /* F12: the safety limit counts from the reject eye: output delay + push time never exceed it */
+    if (mb.HR_RejectPulseMaxMs >= 50 && p.rejectPulseMs + mb.HR_RejectOutputDelayMs > mb.HR_RejectPulseMaxMs)
+      p.rejectPulseMs = mb.HR_RejectPulseMaxMs >= mb.HR_RejectOutputDelayMs + 50 ? mb.HR_RejectPulseMaxMs - mb.HR_RejectOutputDelayMs : 50;
+    p.rejectPulseTime = MsToTime(p.rejectPulseMs, lt.DefaultRejectPulseMs);
+
+    /* Belt-running clock: counts only while the conveyor ran last scan. */
+    if (p.scanInit && io.DO_LineRunEnable) p.beltClock = U32(p.beltClock + U32(now - p.lastScanTime));
+    p.lastScanTime = now; p.scanInit = true;
+
+    p.fbPcWatchdog.call(mb.HR_PcHeartbeat, lt.PcHeartbeatTimeoutMs, now);
+
+    /* F1: Line Reset / RESET clears the stop only; tracking is kept. Alarm bits cleared. */
+    p.resetReq = io.DI_ResetLineStop || (mb.HR_LineResetCommand !== 0);
+    p.resetLineEdge.call(p.resetReq);
+    if (p.resetLineEdge.Q) {
+      mb.HR_LineStopCommand = 0; mb.HR_RejectReason = 0; mb.HR_PlcAlarms = 0;
+      p.hooks.ev('lineReset', { dropped: [], kept: p.beltContents() });
+    }
+
+    /* F10 (27 Nov 2026): admin Clear PLC queue (HR45, one-shot). Empties the belt list, the camera
+       pairing slots and the reject queue, and clears the alarm bits. For one reject-window length of
+       belt running afterwards, an untracked pack at the reject eye is pushed off (a bottle left on the belt). */
+    p.clearQueue = mb.HR_ClearQueueCommand !== 0;
+    if (p.clearQueue) {
+      mb.HR_ClearQueueCommand = 0;
+      p.hooks.ev('queueClear', { belt: p.beltCount, queue: p.fbRejectQueue.count, slots: p.fbCameraPair.PendingCount });
+      p.beltHead = 0; p.beltTail = 0; p.beltCount = 0;
+      mb.HR_PlcAlarms = 0;
+      p.clearFailSafe = true; p.clearFailSafeUntil = U32(p.beltClock + mb.HR_RejWindowMaxMs);
+      p.calCountInit = false; p.calBlockOpen = false; p.calHead = 0; p.calCount = 0;   /* F13 */
+    }
+    if (p.clearFailSafe && U32(p.beltClock - p.clearFailSafeUntil) < 2147483648) p.clearFailSafe = false;
+
+    /* 28 Nov 2026: QS18 sensors are light operate (ON = reflector seen): inverted here, as in PLC_PRG. */
+    p.tmrProductTrig.call(!io.DI_ExternalProductTrigger, lt.TriggerDebounceMs, now);
+    p.debouncedTrig = p.tmrProductTrig.Q;
+    p.trigSensor.call(p.debouncedTrig);
+    p.productEdge = p.trigSensor.Q;
+    /* F4: pitch lockout */
+    if (p.productEdge) {
+      if (p.edgeSeen && U32(p.beltClock - p.lastEdgeClock) < mb.HR_PitchLockoutMs) { p.productEdge = false; mb.IR_CalChatterCount = U16(mb.IR_CalChatterCount + 1); p.hooks.ev('chatter', {}); }
+      else { p.lastEdgeClock = p.beltClock; p.edgeSeen = true; }
+    }
+    if (p.productEdge) {
+      p.sequenceCounter = U16(p.sequenceCounter + 1);
+      if (p.sequenceCounter === 0) p.sequenceCounter = 1;
+      mb.HR_PlcActiveSequence = p.sequenceCounter;
+      mb.HR_PlcTriggerCount = U16(mb.HR_PlcTriggerCount + 1);
+      if (p.beltCount < p.BELT_SIZE) {
+        p.beltSeq[p.beltTail] = p.sequenceCounter; p.beltStamp[p.beltTail] = p.beltClock;
+        p.beltFrontMs[p.beltTail] = 0; p.beltBackMs[p.beltTail] = 0; p.beltBlockMs[p.beltTail] = 0;   /* F13 */
+        p.calBlockOpen = true; p.calBlockIdx = p.beltTail; p.calBlockStart = p.beltClock;
+        if (p.calCount < p.BELT_SIZE) p.calCount++; else p.calHead = (p.calHead + 1) % p.BELT_SIZE;
+        p.beltTail = (p.beltTail + 1) % p.BELT_SIZE; p.beltCount++;
+      } else p.hooks.ev('beltFull', { seq: p.sequenceCounter });
+      p.hooks.ev('newUnit', { seq: p.sequenceCounter });
+    }
+    /* F13: beam-blocked time and camera result times for the calibration records */
+    p.trigProductEnd.call(p.debouncedTrig);
+    if (p.trigProductEnd.Q && p.calBlockOpen) { p.beltBlockMs[p.calBlockIdx] = Math.min(65535, U32(p.beltClock - p.calBlockStart)); p.calBlockOpen = false; }
+    if (!p.calCountInit) { p.calFrontLast = cr.FrontInspectCount; p.calBackLast = cr.BackInspectCount; p.calCountInit = true; }
+    if (p.calCount > 0) {
+      const n = (p.beltTail + p.BELT_SIZE - 1) % p.BELT_SIZE; const tr = Math.max(1, Math.min(65535, U32(p.beltClock - p.beltStamp[n])));
+      if (cr.FrontInspectCount !== p.calFrontLast && cr.FrontInspectCount !== 0 && p.beltFrontMs[n] === 0) p.beltFrontMs[n] = tr;
+      if (cr.BackInspectCount !== p.calBackLast && cr.BackInspectCount !== 0 && p.beltBackMs[n] === 0) p.beltBackMs[n] = tr;
+    }
+    p.calFrontLast = cr.FrontInspectCount; p.calBackLast = cr.BackInspectCount;
+    mb.HR_PlcStatus &= ~K.PLC_STATUS_TRIGGER_PULSE;
+
+    p.tmrRejectSensor.call(!io.DI_RejectSensor, lt.TriggerDebounceMs, now);   /* light operate: inverted */
+    p.debouncedRejectSens = p.tmrRejectSensor.Q;
+    p.trigRejectSensor.call(p.debouncedRejectSens);
+
+    p.packAtReject = false; p.seqAtReject = 0; p.forceFireUntracked = false;
+    if (p.trigRejectSensor.Q) {
+      /* F13: publish the oldest pack's calibration record, before the window checks */
+      if (p.calCount > 0) {
+        const h = p.calHead; p.calHead = (p.calHead + 1) % p.BELT_SIZE; p.calCount--;
+        mb.IR_CalFrontMs = p.beltFrontMs[h]; mb.IR_CalBackMs = p.beltBackMs[h];
+        mb.IR_CalRejectMs = Math.min(65535, U32(p.beltClock - p.beltStamp[h])); mb.IR_CalBlockMs = p.beltBlockMs[h];
+        mb.IR_CalSampleCount = U16(mb.IR_CalSampleCount + 1);
+      }
+      /* F3: reject-eye window — drop overdue entries; alarm if one was a queued reject */
+      while (p.beltCount > 0 && U32(p.beltClock - p.beltStamp[p.beltHead]) > mb.HR_RejWindowMaxMs) {
+        const lost = p.beltSeq[p.beltHead]; const queued = p.fbRejectQueue.Contains(lost);
+        if (queued) mb.HR_PlcAlarms |= K.PLC_ALARM_REJECT_ESCAPED;
+        p.beltHead = (p.beltHead + 1) % p.BELT_SIZE; p.beltCount--;
+        p.hooks.ev('beltDrop', { seq: lost, queued });
+      }
+      if (p.beltCount > 0 && U32(p.beltClock - p.beltStamp[p.beltHead]) >= mb.HR_RejWindowMinMs) {
+        p.seqAtReject = p.beltSeq[p.beltHead]; p.beltHead = (p.beltHead + 1) % p.BELT_SIZE; p.beltCount--;
+        p.packAtReject = true; p.hooks.ev('arrive', { seq: p.seqAtReject });
+      } else { mb.HR_PlcAlarms |= K.PLC_ALARM_UNTRACKED_PACK; p.forceFireUntracked = p.clearFailSafe; p.hooks.ev(p.beltCount > 0 ? 'arriveEarly' : 'arriveEmpty', {}); }
+    }
+
+    /* Pair cameras by position window (useTags = FALSE: phase 2 not wired) */
+    p.camWinMax = mb.HR_CamWindowMaxMs + (p.useTags ? 1500 : 0);
+    p.fbCameraPair.call(cr.EnablePlcCameraReject, p.productEdge, p.sequenceCounter, cr.FrontOverall, cr.BackOverall,
+      cr.FrontInspectCount, cr.BackInspectCount, p.packAtReject, p.seqAtReject, p.beltClock, mb.HR_CamWindowMinMs, p.camWinMax,
+      p.useTags ? cr.FrontTag : undefined, p.useTags ? cr.BackTag : undefined, p.clearQueue);
+    if (p.fbCameraPair.CountJumpAlarm) mb.HR_PlcAlarms |= K.PLC_ALARM_RESULT_LOST;
+    cr.LastPairSequence = p.fbCameraPair.LastSequence; cr.LastPairOutcome = p.fbCameraPair.LastOutcome;
+    cr.PendingCount = p.fbCameraPair.PendingCount;
+
+    p.lastRejectCommand = mb.HR_RejectCommand;
+    p.enqueueFromPc = false;
+    p.enqueueReject = p.fbCameraPair.EnqueueReject;
+
+    /* F2: keyed queue */
+    p.fbRejectQueue.call(p.enqueueReject, p.fbCameraPair.RejectSequence, p.fbCameraPair.RejectReason, p.packAtReject, p.seqAtReject,
+      io.DI_ManualRejectTest, p.rejectPulseTime, now, p.clearQueue, p.forceFireUntracked, p.beltClock, mb.HR_RejectOutputDelayMs);
+    mb.HR_PlcRejectQueueDepth = p.fbRejectQueue.QueueDepth;
+    mb.HR_PurgedRejects = p.fbRejectQueue.PurgedCount;
+    if (p.fbRejectQueue.QueueOverflow) mb.HR_PlcStatus |= K.PLC_STATUS_REJECT_QUEUE_FULL;
+    else mb.HR_PlcStatus &= ~K.PLC_STATUS_REJECT_QUEUE_FULL;
+
+    if (p.fbCameraPair.EnqueueReject) { mb.HR_RejectReason = p.fbCameraPair.RejectReason; mb.HR_LastSequence = p.fbCameraPair.RejectSequence; }
+
+    p.lineStopFromCameras = (p.fbCameraPair.RequestLineStop || p.fbRejectQueue.FireLineStop) && !p.resetLineEdge.Q;
+    if (p.lineStopFromCameras) mb.HR_LineStopCommand = 1;
+
+    /* F9 (27 Nov 2026): admin air bypass (HR44). Air treated as OK while bypassed. Ends by itself once real
+       air has been back for 2 s. Not tied to the PC link: a PC drop keeps the bypass. */
+    p.tonAirBack.call(io.DI_AirPressureOK, 2000, now);
+    if (p.tonAirBack.Q) mb.HR_AirBypassCommand = 0;
+    p.airBypassActive = mb.HR_AirBypassCommand !== 0 && !io.DI_AirPressureOK;
+    p.airOkEff = io.DI_AirPressureOK || p.airBypassActive;
+
+    /* F6: no air = conveyor stops too (not latched); F9 bypass counts as air */
+    p.fbLineStop.call(p.lineStopFromCameras, io.DI_EmergencyStop_OK && p.airOkEff, p.resetReq);
+
+    if (p.fbLineStop.Stopped) p.stackMode = K.STACK_RED;
+    else if ((mb.HR_PcStatus & K.PC_STATUS_ALL_HEALTHY) !== 0) p.stackMode = K.STACK_GREEN;
+    else p.stackMode = K.STACK_AMBER;
+    if (!p.fbPcWatchdog.Online && p.stackMode === K.STACK_GREEN) p.stackMode = K.STACK_AMBER;
+    if (p.airBypassActive && p.stackMode === K.STACK_GREEN) p.stackMode = K.STACK_AMBER;   /* F9 */
+    p.fbStack.call(p.stackMode);
+
+    io.DO_CameraTriggerBack = false;
+
+    p.infeedCmdFromPc = mb.HR_InfeedRunCommand !== 0;
+    if (p.fbPcWatchdog.Online) {
+      if (!p.infeedWasOnline) { p.infeedSawRun = p.infeedLatch; p.infeedArmed = false; p.tonInfeedSettle.call(false, 2000, now); }
+      p.tonInfeedSettle.call(true, 2000, now);
+      if (p.tonInfeedSettle.Q) p.infeedArmed = true;
+      if (p.infeedArmed) {
+        if (p.infeedCmdFromPc) { p.infeedLatch = true; p.infeedSawRun = true; }
+        else if (p.infeedSawRun) p.infeedLatch = false;
+      }
+      mb.HR_InfeedRunCommand = p.infeedLatch ? 1 : 0;
+    } else {
+      p.infeedSawRun = false; p.infeedArmed = false; p.tonInfeedSettle.call(false, 2000, now);
+    }
+    p.infeedWasOnline = p.fbPcWatchdog.Online;
+
+    if (io.DI_AirPressureOK) mb.HR_PlcStatus |= K.PLC_STATUS_AIR_PRESSURE_OK; else mb.HR_PlcStatus &= ~K.PLC_STATUS_AIR_PRESSURE_OK;
+    if (p.airBypassActive) mb.HR_PlcStatus |= K.PLC_STATUS_AIR_BYPASS; else mb.HR_PlcStatus &= ~K.PLC_STATUS_AIR_BYPASS;
+    io.DO_InfeedRun = p.infeedLatch && io.DI_EmergencyStop_OK && p.fbLineStop.RunEnable && p.airOkEff;
+  }
+  beltContents() { const a = []; for (let i = 0; i < this.beltCount; i++) a.push(this.beltSeq[(this.beltHead + i) % this.BELT_SIZE]); return a; }
+}
+
+/* ---------------- Line, cameras, PC, world ---------------- */
+const GEOM = { infeedStart: -1.7, beltStart: 0, beltEnd: 3.6, psX: 0.9, camX: 1.3, rsX: 1.8, pushX0: 1.75, pushX1: 1.95,
+  L: 0.09, gap: 0.015, binZ: 0.62 };
+const TYPES = {
+  good:      { front: 'good', back: 'good',  label: 'Good' },
+  frontFail: { front: 'fail', back: 'good',  label: 'Front label fail' },
+  backFail:  { front: 'good', back: 'fail',  label: 'Back label fail' },
+  bothFail:  { front: 'fail', back: 'fail',  label: 'Both labels fail' },
+  cross:     { front: 'good', back: 'cross', label: 'Cross-pack (wrong back label)' },
+};
+const OUTCOME = { 1: 'PASS', 2: 'FAIL', 3: 'TIMEOUT', 4: 'CROSS-PACK' };
+const codeOf = s => s === 'good' ? 1 : s === 'fail' ? 0 : 2;
+
+function rng(seed) { let s = seed >>> 0 || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; }
+
+class Camera {
+  constructor(side) { this.side = side; this.running = true; this.plcLink = true; this.pcLink = true;
+    this.overall = 1; this.count = 0; this.queue = []; this.lastDone = 0; this.flashT = -1e9; this.armMiss = 0; this.armSlow = 0; this.lastCode = null; this.countToBid = {}; }
+}
+
+class PcApp {
+  constructor() { this.online = true; this.db = true; this.echoFails = false; this.lineStopActive = false; this.heartbeat = 0;
+    this.rejectTokenPrimed = false; this.rejectToken = 0; this.infeedPrimed = false; this.infeedRunning = null; this.lastSequence = 0;
+    this.settings = { timeout: 2000, camPulse: 30, rejectPulse: 200, rejectDelay: 50,
+      /* PLC tracking settings → holding registers 38–43 (LineTimingSettings defaults) */
+      camWinMin: 750, camWinMax: 1375, rejWinMin: 1600, rejWinMax: 2000, pitchLockout: 120, rejectPulseMax: 300 };
+    /* Settings → Cameras: address, modbusPort, overallModbusRegister, countModbusRegister */
+    this.camCfg = { F: { ip: '192.168.1.205', port: 502, overallReg: 0, countReg: 1 }, B: { ip: '192.168.1.206', port: 502, overallReg: 0, countReg: 1 } };
+    this.results = { F: 0, B: 0 }; this.stackOut = 2; this.statusOut = 0;
+    /* PLC diagnostics read from input registers 3–5 (PlcLineCoordinator.PublishPlcDiagnostics) */
+    this.plcAlarms = 0; this.rejectQueueDepth = 0; this.purgedRejects = 0; this.alarmsPrimed = false; this.alarmLog = [];
+    /* F13: bottle timing records collected from input registers 6–11 (CalibrationSampleTracker) */
+    this.calSamples = []; this.calPrimed = false; this.calLast = 0; }
+}
+const PLC_ALARM_TEXTS = [[0x0001, 'Reject escaped: a bad pack passed the reject eye unseen'],
+  [0x0002, 'Camera result lost: two results inside one PLC read'], [0x0008, 'Untracked pack at the reject eye']];
+const octets = ip => { const p = String(ip).split('.').map(x => x.trim()); if (p.length !== 4) return [0, 0, 0, 0];
+  const o = p.map(x => /^\d+$/.test(x) && +x <= 255 ? +x : NaN); return o.some(isNaN) ? [0, 0, 0, 0] : o; };
+
+class Sim {
+  constructor(opts) { this.opts = opts || {}; this.reset(); }
+
+  reset(params) {
+    this.p = Object.assign({ beltSpeed: 0.5, feedRate: 80, camLatency: 360, camJitter: 25, masterCycle: 20, pcPoll: 50,
+      scanMs: 10, autoFeed: true, failPct: 6, crossPct: 0, seed: 12345 }, this.opts.params || {}, params || {});
+    this.t = 0; this.rand = rng(this.p.seed);
+    this.events = [];
+    const hooks = { ev: (type, d) => this.onPlcEvent(type, d) };
+    this.g = makeGVL(); this.prg = new PLC_PRG(this.g, hooks); this.clockOffset = 0; this.scanCount = 0;
+    this.cams = { F: new Camera('F'), B: new Camera('B') };
+    this.pc = new PcApp(); this.pcWrites = [];
+    this.phys = { estopPressed: false, resetPressed: false, manualReject: false, airOK: true };
+    this.bottles = []; this.nextId = 1; this.nextSpawn = 0; this.feedRemaining = Infinity; this.typeQueue = [];
+    this.typeMap = {}; this.flagMap = {}; this.pusher = 0;
+    this.arm = { psDouble: 0, psMiss: 0, rsMiss: 0 };
+    this.seqToBottle = {}; this.decisions = {}; this.srcMap = {}; this.physAt = {}; this.trackChecked = {};
+    this.stats = { fed: 0, passedGood: 0, escapedBad: 0, rejectedBad: 0, falseReject: 0, removed: 0, mismatches: 0,
+      fires: 0, outcomes: { 1: 0, 2: 0, 3: 0, 4: 0 } };
+    this.log = []; this.camTrigPrev = false; this.history = { lineStops: 0, stopT: null, stopTimes: [] };
+    this.scenario = null; this.flash = {};
+    this.lineWasRunning = false; this.pushDelays = [];
+  }
+
+  plcTime() { return U32(this.t + this.clockOffset); }
+  L(msg, lvl) { this.log.push({ t: this.t, msg, lvl: lvl || 'info' }); if (this.log.length > 400) this.log.shift(); }
+
+  /* --- PLC instrumentation (does not change logic) --- */
+  onPlcEvent(type, d) {
+    const nearest = (x) => { let best = null, bd = 1e9; for (const b of this.bottles) if (b.state === 'line') { const dd = Math.abs(b.x - x); if (dd < bd) { bd = dd; best = b; } } return bd < 0.2 ? best : null; };
+    switch (type) {
+      case 'newUnit': { const b = nearest(GEOM.psX); if (b) { b.seqs.push(d.seq); this.seqToBottle[d.seq] = b.id; }
+        this.L(`PLC: product sensor → new unit seq ${d.seq}${b ? ` (bottle #${b.id})` : ''}`); break; }
+      case 'attach': { const bid = this.seqToBottle[d.seq]; const b = this.bottles.find(x => x.id === bid);
+        const src = this.cams[d.side].countToBid[d.count];
+        (this.srcMap[d.seq] = this.srcMap[d.seq] || {})[d.side] = src;
+        if (b) b.plc[d.side] = d.code;
+        if (src != null && bid != null && src !== bid) this.L(`PLC: ${d.side === 'F' ? 'front' : 'back'} result from bottle #${src} attached to seq ${d.seq} (product sensor gave that seq to bottle #${bid})`, 'warn');
+        break; }
+      case 'orphan': this.L(`PLC: ${d.side === 'F' ? 'front' : 'back'} result ${d.code} has no open unit — discarded`, 'warn'); break;
+      case 'decide': { this.decisions[d.seq] = d; this.stats.outcomes[d.outcome]++; this.checkTrack(d.seq);
+        const bid = this.seqToBottle[d.seq]; const b = this.bottles.find(x => x.id === bid); if (b && !b.decision) b.decision = d;
+        const lvl = d.outcome === 1 ? 'info' : d.outcome === 4 ? 'bad' : 'warn';
+        this.L(`PLC: seq ${d.seq} decided ${OUTCOME[d.outcome]}${d.forced ? ' (closed at reject station)' : ''} — F=${d.hasF ? d.codeF : '–'} B=${d.hasB ? d.codeB : '–'}${bid ? ` (bottle #${bid})` : ''}`, lvl); break; }
+      case 'arrive': { const b = nearest(GEOM.rsX); if (b) b.arrivedAs = d.seq;
+        this.physAt[d.seq] = b ? b.id : null; this.checkTrack(d.seq);
+        this.L(`PLC: reject sensor → belt list says seq ${d.seq}${b ? `, physically bottle #${b.id}` : ''}`); break; }
+      case 'arriveEmpty': { const b = nearest(GEOM.rsX); this.L(`PLC: reject sensor fired${b ? ` for bottle #${b.id}` : ''} but belt list empty — cannot reject it`, 'warn'); break; }
+      case 'fire': { this.stats.fires++; this.lastFireT = this.t; const b = nearest(GEOM.rsX); this.L(`PLC: REJECT fired for seq ${d.seq} (${REASON_TXT[d.reason]})${b ? ` — bottle #${b.id} is in front of the pusher` : ''}${d.stop ? ' → FireLineStop' : ''}`, 'warn'); break; }
+      case 'noMatch': this.L(`PLC: reject queue head is seq ${d.head}, arrived seq ${d.arrived} — no fire`, d.head < d.arrived ? 'bad' : 'info'); break;
+      case 'queueOverflow': this.L(`PLC: reject queue FULL — seq ${d.seq} reject lost`, 'bad'); break;
+      case 'slotsFull': this.L(`PLC: all 32 pairing slots busy — seq ${d.seq} not tracked`, 'bad'); break;
+      case 'beltFull': this.L(`PLC: belt list full — seq ${d.seq} not tracked`, 'bad'); break;
+      case 'lineReset': this.L(`PLC: line reset edge — stop latch, HR13/HR14 and alarms cleared; tracking kept${d.kept && d.kept.length ? ` (seq ${d.kept.join(', ')} still on the belt)` : ''}`); break;
+      case 'chatter': this.L('PLC: product sensor edge inside the pitch lockout — ignored as chatter', 'warn'); break;
+      case 'sideMissing': this.L(`PLC: seq ${d.seq} passed the camera window with no ${d.side === 'F' ? 'front' : 'back'} result — marked MISSING`, 'warn'); break;
+      case 'beltDrop': this.L(`PLC: seq ${d.seq} never reached the reject eye in its window — dropped from the belt list${d.queued ? ' — IT WAS A REJECT: ALARM' : ''}`, d.queued ? 'bad' : 'warn'); if (d.queued) this.stats.escapeAlarms = (this.stats.escapeAlarms || 0) + 1; break;
+      case 'arriveEarly': { const b = nearest(GEOM.rsX); this.L(`PLC: reject eye saw an untracked pack${b ? ` (bottle #${b.id})` : ''} — ignored`, 'warn'); break; }
+      case 'queueStale': this.L(`PLC: reject queue entry seq ${d.seq} is behind the arriving pack — purged`, 'warn'); break;
+      case 'queueClear': this.L(`PLC: queue CLEARED — ${d.belt} tracked pack(s), ${d.queue} queued reject(s), ${d.slots} pairing slot(s) dropped; untracked packs are rejected for one reject window`, 'warn'); break;
+      case 'push': { const b = nearest((GEOM.pushX0 + GEOM.pushX1) / 2); this.pushDelays.push(this.t - this.lastFireT); this.L(`PLC: pusher out${this.g.mb.HR_RejectOutputDelayMs ? ` (${this.g.mb.HR_RejectOutputDelayMs} ms after the reject sensor)` : ''}${b ? ` — bottle #${b.id} at the pusher` : ''}`, 'warn'); break; }
+      case 'fireUntracked': { this.stats.fires++; this.lastFireT = this.t; const b = nearest(GEOM.rsX); this.L(`PLC: untracked pack after a clear — REJECT fired (fail-safe)${b ? ` — bottle #${b.id} is in front of the pusher` : ''}`, 'warn'); break; }
+      case 'pairReset': if (d.dropped) this.L(`PLC: pairing slots cleared by Line Reset (${d.dropped} open)`, 'warn'); break;
+    }
+  }
+
+  /* Tracking error: the bottle the PLC acts on for a seq (at the reject sensor) is not the
+     bottle whose camera results decided that seq. */
+  checkTrack(seq) {
+    if (this.trackChecked[seq] || !(seq in this.physAt) || !this.decisions[seq]) return;
+    this.trackChecked[seq] = true;
+    const phys = this.physAt[seq], src = this.srcMap[seq] || {};
+    const srcs = [src.F, src.B].filter(x => x != null);
+    if (phys != null && srcs.some(x => x !== phys)) {
+      this.stats.mismatches++;
+      this.L(`TRACKING ERROR: seq ${seq} decided ${OUTCOME[this.decisions[seq].outcome]} from bottle #${srcs.join('/#')} but acts on bottle #${phys}`, 'bad');
+    }
+  }
+
+  /* --- operator / PC actions --- */
+  pcWrite(reg, val, delay) { this.pcWrites.push({ at: this.t + (delay || 0), reg, val }); }
+  regName(r) { if (r >= 22 && r <= 35) return CAM_CFG_REGS[r - 22];
+    return { 10: 'HR_PcStatus', 11: 'HR_StackLightMode', 12: 'HR_RejectCommand', 13: 'HR_LineStopCommand', 14: 'HR_RejectReason',
+    15: 'HR_LastSequence', 16: 'HR_TransactionTimeoutMs', 17: 'HR_CameraTriggerPulseMs', 18: 'HR_RejectPulseMs', 19: 'HR_RejectOutputDelayMs',
+    20: 'HR_PcHeartbeat', 21: 'HR_LineResetCommand', 36: 'HR_InfeedRunCommand', 44: 'HR_AirBypassCommand', 45: 'HR_ClearQueueCommand',
+    38: 'HR_CamWindowMinMs', 39: 'HR_CamWindowMaxMs', 40: 'HR_RejWindowMinMs', 41: 'HR_RejWindowMaxMs', 42: 'HR_PitchLockoutMs', 43: 'HR_RejectPulseMaxMs' }[r]; }
+  applyWrite(reg, val) { const n = this.regName(reg); if (n) this.g.mb[n] = U16(val); }
+  startInfeed() { if (!this.pc.online) { this.L('PC app offline — Start Infeed not sent', 'warn'); return; } this.pcWrite(36, 1); this.pc.infeedPrimed = true; this.L('PC: Start Infeed → write HR36 = 1'); }
+  airBypass(on) { if (!this.pc.online) { this.L('PC app offline — air bypass not sent', 'warn'); return; } this.pcWrite(44, on ? 1 : 0); this.L(`PC: admin ${on ? 'turns ON' : 'turns OFF'} the air bypass → write HR44 = ${on ? 1 : 0}`, on ? 'warn' : 'info'); }
+  clearQueue() { if (!this.pc.online) { this.L('PC app offline — Clear PLC queue not sent', 'warn'); return; } this.pcWrite(45, 1); this.L('PC: admin presses Clear PLC queue → write HR45 = 1', 'warn'); }
+  stopInfeed() { if (!this.pc.online) { this.L('PC app offline — Stop Infeed not sent', 'warn'); return; } this.pcWrite(36, 0); this.pc.infeedPrimed = true; this.L('PC: Stop Infeed → write HR36 = 0'); }
+  lineReset() {
+    if (!this.pc.online) { this.L('PC app offline — Line Reset not sent', 'warn'); return; }
+    if (!this.pc.lineStopActive) { this.L('PC: Line Reset ignored (PC has no line stop active)', 'warn'); return; }
+    this.pc.lineStopActive = false;
+    this.pcWrite(13, 0); this.pcWrite(21, 1); this.pcWrite(21, 0, 150);
+    this.L('PC: Line Reset → HR13 = 0, HR21 = 1, (150 ms) HR21 = 0');
+  }
+  setPcOnline(on) { if (this.pc.online === on) return; this.pc.online = on;
+    if (on) { this.pc.alarmsPrimed = false; this.pc.plcAlarms = 0; this.pc.purgedRejects = 0; this.pc.rejectTokenPrimed = false; this.pc.infeedPrimed = false; this.pc.infeedRunning = null; this.pc.lineStopActive = false; this.L('PC app started — polling resumes'); }
+    else this.L('PC app stopped — heartbeat (HR20) frozen', 'warn'); }
+  pressReset(ms) { this.phys.resetPressed = true; this.resetRelease = this.t + (ms || 300); this.L('Operator pressed physical RESET button (X2.6)'); }
+  setEstop(p) { this.phys.estopPressed = p; this.L(p ? 'E-STOP pressed' : 'E-stop released', p ? 'bad' : 'info'); }
+  setAir(ok) { this.phys.airOK = ok; this.L(ok ? 'Air pressure restored' : 'Air pressure LOST', ok ? 'info' : 'bad'); }
+  removeBottle(id) { const b = this.bottles.find(x => x.id === id && x.state === 'line'); if (b) { b.state = 'removed'; b.endT = this.t; this.stats.removed++; this.L(`Bottle #${id} removed from the line by hand`, 'warn'); } }
+  setPlcClockNearWrap(msBefore) { this.clockOffset = U32(4294967296 - msBefore - this.t); this.L(`PLC clock set to ${msBefore / 1000}s before TIME() rolls over (49.7 days)`, 'warn'); }
+
+  /* --- one simulation millisecond --- */
+  step1() {
+    const t = ++this.t, p = this.p, io = this.g.io;
+    if (this.resetRelease && t >= this.resetRelease) { this.phys.resetPressed = false; this.resetRelease = 0; }
+
+    // spawn
+    if (io.DO_InfeedRun && p.autoFeed && this.feedRemaining > 0 && t >= this.nextSpawn) {
+      const blocked = this.bottles.some(b => b.state === 'line' && b.x < GEOM.infeedStart + GEOM.L + GEOM.gap + 0.01);
+      if (!blocked) { this.spawn(); this.nextSpawn = t + 60000 / p.feedRate; }
+    }
+
+    // motion
+    const v = p.beltSpeed / 1000;
+    const line = this.bottles.filter(b => b.state === 'line').sort((a, b) => b.x - a.x);
+    let ahead = Infinity;
+    for (const b of line) {
+      const sp = b.x < GEOM.beltStart ? (io.DO_InfeedRun ? v : 0) : (io.DO_LineRunEnable ? v : 0);
+      let nx = b.x + sp; const lim = ahead - (GEOM.L + GEOM.gap);
+      if (nx > lim) nx = Math.max(b.x, lim);
+      b.x = nx; ahead = b.x;
+      if (b.x > GEOM.beltEnd + 0.05) { b.state = 'exited'; b.endT = t; this.score(b, false); }
+    }
+    for (const b of this.bottles) if (b.state === 'diverting') {
+      const k = (t - b.divT) / 220; b.z = Math.min(1, k) * GEOM.binZ; if (k >= 1) b.y = -Math.min(1, (k - 1)) * 0.35;
+      if (k > 2) { b.state = 'binned'; b.endT = t; }
+    }
+
+    // pusher (pneumatic: needs air)
+    const target = io.DO_RejectSolenoid && this.phys.airOK ? 1 : 0;
+    this.pusher += target > this.pusher ? Math.min(1 / 35, target - this.pusher) : -Math.min(1 / 50, this.pusher - target);
+    if (this.pusher > 0.55) for (const b of this.bottles) if (b.state === 'line' && b.x > GEOM.pushX0 && b.x < GEOM.pushX1) {
+      b.state = 'diverting'; b.divT = t; this.score(b, true);
+    }
+
+    // sensors (physical)
+    const beam = (x, key) => this.bottles.some(b => {
+      if (b.state !== 'line' || Math.abs(b.x - x) >= GEOM.L / 2) return false;
+      if (b.enter[key] == null) { b.enter[key] = t; this.consumeArm(b, key); }
+      if (b.flags[key + 'Miss']) return false;
+      if (key === 'ps' && b.flags.psDouble) { const dt = t - b.enter[key]; if (dt >= 25 && dt < 50) return false; }
+      return true; });
+    this.ps = beam(GEOM.psX, 'ps'); this.rs = beam(GEOM.rsX, 'rs');
+    const camTrig = this.bottles.some(b => b.state === 'line' && Math.abs(b.x - GEOM.camX) < GEOM.L / 2);
+    if (camTrig && !this.camTrigPrev) this.cameraTrigger();
+    this.camTrigPrev = camTrig;
+
+    // camera processing complete
+    for (const c of Object.values(this.cams)) while (c.queue.length && c.queue[0].due <= t) {
+      const r = c.queue.shift(); c.overall = r.code; c.count = U16(c.count + 1); c.lastCode = r.code; c.countToBid[c.count] = r.bid;
+      const b = this.bottles.find(x => x.id === r.bid); if (b) b.cam[c.side] = r.code;
+      if (this.pc.online && c.pcLink) { this.pc.results[c.side]++; if (r.code === 2 && !this.pc.lineStopActive) { this.pc.lineStopActive = true; this.L(`PC: ${c.side === 'F' ? 'front' : 'back'} camera reported cross-pack over TCP → PC arms line stop (Line Reset enabled)`, 'bad'); } }
+    }
+    // Modbus master (PLC reads camera Overall/Count). Remapped registers only take effect if the
+    // PLC master channel is pointed at HR_*ModbusReg — it is not yet (dual-publish-phase1.md).
+    if (t % p.masterCycle === 0) for (const c of Object.values(this.cams)) if (c.plcLink) {
+      if (c.side === 'F') { this.g.cr.FrontOverall = c.overall; this.g.cr.FrontInspectCount = c.count; }
+      else { this.g.cr.BackOverall = c.overall; this.g.cr.BackInspectCount = c.count; }
+    }
+    // PC poll
+    if (t % p.pcPoll === 0) this.pcPoll();
+    for (let i = 0; i < this.pcWrites.length; i++) { const w = this.pcWrites[i]; if (w.at <= t) { this.applyWrite(w.reg, w.val); this.pcWrites.splice(i--, 1); } }
+
+    // PLC scan (I/O image in, program, outputs)
+    if (t % p.scanMs === 0) {
+      io.DI_ExternalProductTrigger = !this.ps; io.DI_RejectSensor = !this.rs;   /* light-operate sensors: OFF while a bottle blocks the beam */
+      io.DI_EmergencyStop_OK = !this.phys.estopPressed; io.DI_ResetLineStop = this.phys.resetPressed;
+      io.DI_ManualRejectTest = this.phys.manualReject; io.DI_AirPressureOK = this.phys.airOK;
+      const wasStopped = this.prg.fbLineStop.stopLatched;
+      this.prg.run(this.plcTime()); this.scanCount++;
+      if (!wasStopped && this.prg.fbLineStop.stopLatched) { this.history.lineStops++; this.history.stopT = t; this.history.stopTimes.push(t);
+        this.L(`PLC: LINE STOP latched (${this.prg.fbRejectQueue.FireLineStop ? 'cross-pack reached reject station' : 'cross-pack at inspection'}) — conveyor + infeed off`, 'bad'); }
+      if (wasStopped && !this.prg.fbLineStop.stopLatched) this.L('PLC: line stop latch cleared (reset edge)');
+      if (this.scenario) this.scenarioTick();
+    }
+  }
+
+  consumeArm(b, key) {
+    if (key === 'ps') { if (this.arm.psDouble > 0) { this.arm.psDouble--; b.flags.psDouble = true; } if (this.arm.psMiss > 0) { this.arm.psMiss--; b.flags.psMiss = true; } }
+    if (key === 'rs' && this.arm.rsMiss > 0) { this.arm.rsMiss--; b.flags.rsMiss = true; }
+    if (b.flags.psDouble && key === 'ps') this.L(`Fault: product sensor chatters on bottle #${b.id}`, 'warn');
+    if (b.flags.psMiss && key === 'ps') this.L(`Fault: product sensor misses bottle #${b.id}`, 'warn');
+    if (b.flags.rsMiss && key === 'rs') this.L(`Fault: reject sensor misses bottle #${b.id}`, 'warn');
+  }
+
+  cameraTrigger() {
+    const b = this.bottles.find(x => x.state === 'line' && Math.abs(x.x - GEOM.camX) < GEOM.L / 2);
+    for (const c of Object.values(this.cams)) {
+      let miss = !c.running;
+      if (b && b.flags[c.side === 'F' ? 'frontMiss' : 'backMiss']) miss = true;
+      if (c.armMiss > 0) { c.armMiss--; miss = true; }
+      if (miss) { if (c.running) this.L(`Fault: ${c.side === 'F' ? 'front' : 'back'} camera missed trigger${b ? ` for bottle #${b.id}` : ''}`, 'warn'); continue; }
+      let extra = 0; if (c.armSlow > 0) { c.armSlow--; extra = 1500; }
+      if (b && b.flags[c.side === 'F' ? 'frontSlow' : 'backSlow']) extra = 1500;
+      if (c.side === 'B') extra += this.p.camExtraBack || 0;   /* e.g. a back job acquisition delay */
+      const lat = this.p.camLatency + (this.rand() * 2 - 1) * this.p.camJitter + extra;
+      const due = Math.max(this.t + Math.max(10, lat), c.lastDone + 5); c.lastDone = due;
+      const code = b ? codeOf(c.side === 'F' ? b.front : b.back) : 0;
+      c.queue.push({ due: Math.round(due), code, bid: b ? b.id : null }); c.flashT = this.t;
+    }
+  }
+
+  pcPoll() {
+    const pc = this.pc, mb = this.g.mb; if (!pc.online) return;
+    this.pcReadDiagnostics(mb.HR_PlcAlarms, mb.HR_PlcRejectQueueDepth, mb.HR_PurgedRejects);
+    this.pcReadCalibration();
+    const frontOnline = this.cams.F.pcLink && this.cams.F.running, backOnline = this.cams.B.pcLink && this.cams.B.running;
+    const allHealthy = frontOnline && backOnline && pc.db;
+    let stack = K.STACK_AMBER; if (pc.lineStopActive) stack = K.STACK_RED; else if (allHealthy) stack = K.STACK_GREEN;
+    let st = K.PC_STATUS_READY; if (allHealthy) st |= K.PC_STATUS_ALL_HEALTHY; if (frontOnline) st |= K.PC_STATUS_FRONT_CAM;
+    if (backOnline) st |= K.PC_STATUS_BACK_CAM; if (pc.db) st |= K.PC_STATUS_DATABASE;
+    pc.heartbeat = U16(pc.heartbeat + 1);
+    let rejectOut = 0, lineStopOut = 0, reasonOut = 0, lastSeqOut = pc.lastSequence;
+    if (!pc.echoFails) {
+      lineStopOut = mb.HR_LineStopCommand; reasonOut = mb.HR_RejectReason; lastSeqOut = mb.HR_LastSequence;
+      if (lineStopOut !== 0 && !pc.lineStopActive) { pc.lineStopActive = true; this.L('PC: read HR13 = 1 from PLC → PC shows line stop'); }
+      if (!pc.rejectTokenPrimed) { rejectOut = mb.HR_RejectCommand; pc.rejectToken = rejectOut; pc.rejectTokenPrimed = true; }
+    }
+    const s = pc.settings;
+    const block = [st, stack, rejectOut, lineStopOut, reasonOut, lastSeqOut, Math.min(60000, Math.max(100, s.timeout)),
+      Math.min(2000, Math.max(10, s.camPulse)), Math.min(5000, Math.max(50, Math.min(s.rejectPulse, s.rejectPulseMax))), Math.min(5000, Math.max(0, s.rejectDelay)), pc.heartbeat];
+    block.forEach((v, i) => this.applyWrite(10 + i, v));
+    pc.stackOut = stack; pc.statusOut = st;
+    const running = mb.HR_InfeedRunCommand !== 0;
+    if (!pc.infeedPrimed) { pc.infeedPrimed = true; if (running) pc.infeedRunning = true; }
+    else pc.infeedRunning = running;
+    // Camera Modbus config block, regs 22–35 (BuildCameraModbusConfigBlock)
+    const cfg = [];
+    for (const k of ['F', 'B']) { const c = pc.camCfg[k];
+      cfg.push(...octets(c.ip), Math.min(65535, Math.max(1, c.port | 0)), Math.min(65535, Math.max(0, c.overallReg | 0)), Math.min(65535, Math.max(0, c.countReg | 0))); }
+    cfg.forEach((v, i) => this.applyWrite(22 + i, v));
+    // F12: reject output delay, holding register 19 (Settings > Line timing > Reject solenoid > Output delay)
+    this.applyWrite(19, Math.min(1000, Math.max(0, (s.rejectOutputDelay ?? 50) | 0)));
+    // Tracking settings, holding registers 38–43. Invalid windows fall back to defaults (LineTimingSettings).
+    const cw = s.camWinMax > s.camWinMin ? [s.camWinMin, s.camWinMax] : [750, 1375];
+    const rw = s.rejWinMax > s.rejWinMin ? [s.rejWinMin, s.rejWinMax] : [3100, 3500];
+    [cw[0], cw[1], rw[0], rw[1], Math.min(1000, Math.max(0, s.pitchLockout)), Math.min(5000, Math.max(50, s.rejectPulseMax))]
+      .forEach((v, i) => this.applyWrite(38 + i, Math.min(60000, Math.max(0, v | 0))));
+  }
+  /* PC app: input registers 3–5 → log alarm bits raised/cleared and purges; dashboard banner + sidebar LED */
+  /* PC app (F13): a new bottle timing record each time input register 6 changes; the first read primes */
+  pcReadCalibration() {
+    const pc = this.pc, mb = this.g.mb;
+    if (!pc.calPrimed) { pc.calPrimed = true; pc.calLast = mb.IR_CalSampleCount; return; }
+    if (mb.IR_CalSampleCount === pc.calLast) return;
+    pc.calLast = mb.IR_CalSampleCount;
+    pc.calSamples.push({ frontMs: mb.IR_CalFrontMs, backMs: mb.IR_CalBackMs, rejectMs: mb.IR_CalRejectMs, blockMs: mb.IR_CalBlockMs, chatterCount: mb.IR_CalChatterCount, t: this.t });
+    if (pc.calSamples.length > 200) pc.calSamples.shift();
+  }
+  pcReadDiagnostics(alarms, depth, purged) {
+    const pc = this.pc; const raised = alarms & ~pc.plcAlarms, cleared = pc.plcAlarms & ~alarms;
+    if (pc.alarmsPrimed) {
+      for (const [bit, text] of PLC_ALARM_TEXTS) {
+        if (raised & bit) { this.L(`PC: PLC alarm raised — ${text} (queue depth ${depth})`, 'bad'); pc.alarmLog.push({ t: this.t, bit, raised: true }); }
+        else if (cleared & bit) { this.L(`PC: PLC alarm cleared — ${text}`); pc.alarmLog.push({ t: this.t, bit, raised: false }); }
+      }
+      if (purged > pc.purgedRejects) this.L(`PC: PLC purged ${purged - pc.purgedRejects} stale reject-queue entr${purged - pc.purgedRejects === 1 ? 'y' : 'ies'} (total ${purged})`, 'warn');
+    } else if (alarms) for (const [bit, text] of PLC_ALARM_TEXTS) if (alarms & bit) this.L(`PC: PLC alarm active at connect — ${text}`, 'bad');
+    pc.alarmsPrimed = true; pc.plcAlarms = alarms; pc.rejectQueueDepth = depth; pc.purgedRejects = purged;
+  }
+
+  spawn() {
+    const id = this.nextId++; let type = this.typeMap[id];
+    if (!type && this.typeQueue.length) type = this.typeQueue.shift();
+    if (!type) { const r = this.rand() * 100; const p = this.p;
+      type = r < p.crossPct ? 'cross' : r < p.crossPct + p.failPct ? (this.rand() < 0.5 ? 'frontFail' : 'backFail') : 'good'; }
+    const T = TYPES[type];
+    this.bottles.push({ id, type, front: T.front, back: T.back, x: GEOM.infeedStart, y: 0, z: 0, state: 'line', seqs: [],
+      cam: {}, plc: {}, decision: null, arrivedAs: null, flags: Object.assign({}, this.flagMap[id] || {}), enter: {}, spawnT: this.t });
+    this.stats.fed++; if (this.feedRemaining !== Infinity) this.feedRemaining--;
+    if (!this.keepAll && this.bottles.length > 80) this.bottles = this.bottles.filter(b => b.state === 'line' || b.state === 'diverting' || this.t - b.endT < 4000);
+  }
+
+  score(b, rejected) {
+    const bad = b.front !== 'good' || b.back !== 'good'; b.rejected = rejected;
+    if (rejected) { if (bad) this.stats.rejectedBad++; else { this.stats.falseReject++; this.L(`Bottle #${b.id} (GOOD) was rejected`, 'bad'); } }
+    else { if (bad) { this.stats.escapedBad++; this.L(`Bottle #${b.id} (${TYPES[b.type].label}) ESCAPED to packing`, 'bad'); } else this.stats.passedGood++; }
+    if (rejected) this.L(`Bottle #${b.id} pushed into reject bin${bad ? '' : ''}`, bad ? 'info' : 'bad');
+  }
+
+  advance(ms) { for (let i = 0; i < ms; i++) this.step1(); }
+
+  /* --- scenarios --- */
+  loadScenario(sc) {
+    this.reset(Object.assign({ failPct: 0, crossPct: 0 }, sc.params || {}));
+    this._autoStart = false;
+    this.scenario = { def: sc, done: false, result: null, fired: new Set(), marks: {} };
+    this.feedRemaining = sc.bottles; this.typeMap = sc.types || {}; this.flagMap = sc.flags || {};
+    if (sc.setup) sc.setup(this);
+    this.L(`Scenario: ${sc.name}`);
+  }
+  scenarioTick() {
+    const S = this.scenario; if (S.done) return; const sc = S.def;
+    (sc.actions || []).forEach((a, i) => { if (S.fired.has(i)) return; if (a.when(this, S)) { S.fired.add(i); a.do(this, S); } });
+    if (sc.watch) sc.watch(this, S);
+    S.alarmsSeen = (S.alarmsSeen || 0) | (this.g.mb.HR_PlcAlarms || 0);   /* sticky record of HR44 bits */
+    const allOut = this.feedRemaining === 0 && this.bottles.every(b => b.state !== 'line' && b.state !== 'diverting');
+    const actionsDone = (sc.actions || []).every((a, i) => S.fired.has(i));
+    if (allOut && actionsDone) { if (!S.settle) S.settle = this.t; }
+    if ((S.settle && this.t - S.settle > 1500) || this.t > (sc.maxT || 120000)) {
+      S.done = true;
+      S.result = (sc.expect || []).map(e => ({ label: e.label, ok: !!e.check(this, S) }));
+      if (this.t > (sc.maxT || 120000) && !S.settle) this.L('Scenario timed out — bottles still on the line', 'bad');
+      this.L(`Scenario finished: ${S.result.filter(r => r.ok).length}/${S.result.length} design expectations met`, S.result.every(r => r.ok) ? 'info' : 'bad');
+    }
+  }
+  bottleById(id) { return this.bottles.find(b => b.id === id); }
+}
+
+/* helpers for scenario expectations */
+const B = (sim, id) => sim.bottleById(id);
+const rejected = (sim, id) => { const b = B(sim, id); return b && b.state === 'binned' || (b && b.state === 'diverting'); };
+const noEscapes = sim => sim.stats.escapedBad === 0;
+const noFalse = sim => sim.stats.falseReject === 0;
+const noFalseExcept = (...ids) => sim => sim.bottles.filter(b => b.rejected && b.front === 'good' && b.back === 'good' && !ids.includes(b.id)).length === 0 && sim.stats.falseReject <= ids.length;
+const nothingPending = sim => sim.prg.fbCameraPair.PendingCount === 0 && sim.prg.fbRejectQueue.count === 0 && sim.prg.beltCount === 0;
+const noMismatch = sim => sim.stats.mismatches === 0;
+const bottlePast = (id, x) => (sim) => { const b = B(sim, id); return b && b.x >= x; };
+const afterMark = (name, ms) => (sim, S) => S.marks[name] != null && sim.t - S.marks[name] >= ms;
+const startInfeedAt = (ms) => ({ when: s => s.t >= ms, do: s => s.startInfeed() });
+
+/* Hand over the product sensor (false triggers): OR fake beam pulses into the real sensor. */
+const handWaves = (s, from, n, gap, ms) => {
+  if (!s._waves) { s._waves = []; let real = s.ps || false;
+    Object.defineProperty(s, 'ps', { configurable: true, get: () => real || s._waves.some(w => s.t >= w && s.t < w + (ms || 150)), set: v => { real = v; } }); }
+  for (let i = 0; i < n; i++) s._waves.push(from + i * gap);
+  s.L(`Test: ${n} hand waves over the product sensor, ${gap} ms apart`, 'warn');
+};
+const SCENARIOS = [
+  { id: 'normal', name: '1 · Normal production', bottles: 20, types: { 6: 'frontFail', 14: 'backFail' },
+    desc: '20 bottles at 80/min. Bottle 6 has a bad front label and bottle 14 a bad back label.',
+    actions: [startInfeedAt(3000)],
+    expect: [{ label: 'Bottles 6 and 14 rejected', check: s => rejected(s, 6) && rejected(s, 14) },
+      { label: 'No good bottle rejected', check: noFalse }, { label: 'No bad bottle reaches packing', check: noEscapes },
+      { label: 'Line never stopped', check: s => s.history.lineStops === 0 },
+      { label: 'No false PLC alarm in normal production (input register 4 stays 0)', check: (s, S) => !S.alarmsSeen }] },
+
+  { id: 'cross', name: '2 · Cross-pack stop and reset', bottles: 10, types: { 5: 'cross' },
+    desc: 'Bottle 5 carries the wrong product\'s back label. It must be pushed off and the line must stop. 3 s after the stop the operator presses the physical RESET button; 1.5 s after that a supervisor presses Line Reset in the PC app. Bottles 6–10 are still on the belt when the resets happen.',
+    maxT: 60000,
+    actions: [startInfeedAt(3000),
+      { when: s => s.history.lineStops > 0, do: (s, S) => { S.marks.stop = s.t; S.b5Out = rejected(s, 5); } },
+      { when: afterMark('stop', 300), do: (s, S) => { S.redDuringStop = s.g.io.DO_StackLight_Red; S.b5Out = S.b5Out || rejected(s, 5); } },
+      { when: afterMark('stop', 3000), do: (s, S) => { s.pressReset(300); S.marks.phys = s.t; } },
+      { when: afterMark('phys', 1500), do: (s, S) => { S.physCleared = s.g.io.DO_LineRunEnable; S.marks.pc = s.t; s.lineReset(); } },
+      { when: afterMark('pc', 1000), do: (s, S) => { S.pcCleared = s.g.io.DO_LineRunEnable; S.stopsAfterReset = s.history.lineStops; } }],
+    expect: [{ label: 'Line stops on cross-pack', check: s => s.history.lineStops >= 1 },
+      { label: 'Bottle 5 pushed off by the time the line stops', check: (s, S) => S.b5Out },
+      { label: 'Stack light red while stopped', check: (s, S) => S.redDuringStop },
+      { label: 'Physical RESET button (X2.6) restarts the line', check: (s, S) => S.physCleared },
+      { label: 'PC Line Reset leaves the line running', check: (s, S) => S.pcCleared },
+      { label: 'Line stops only once', check: s => s.history.lineStops === 1 },
+      { label: 'Bottles 6–10 tracked correctly after reset (no mismatch)', check: noMismatch },
+      { label: 'No good bottle rejected', check: noFalse }, { label: 'No bad bottle reaches packing', check: noEscapes }] },
+
+  { id: 'miss80', name: '3 · Back camera misses a trigger (80/min)', bottles: 12, types: { 7: 'backFail' }, flags: { 4: { backMiss: true } },
+    desc: 'The back camera misses bottle 4. Bottle 7 has a bad back label. At 80/min the gap between bottles (750 ms) is shorter than the 1000 ms pair timeout.',
+    actions: [startInfeedAt(3000)],
+    expect: [{ label: 'Bottle 4 rejected (timeout, uninspected)', check: s => rejected(s, 4) },
+      { label: 'Bottle 7 rejected', check: s => rejected(s, 7) },
+      { label: 'No other good bottle rejected', check: noFalseExcept(4) }, { label: 'No bad bottle reaches packing', check: noEscapes }] },
+
+  { id: 'miss50', name: '4 · Back camera misses a trigger (50/min)', bottles: 12, types: { 7: 'backFail' }, flags: { 4: { backMiss: true } }, params: { feedRate: 50 },
+    desc: 'Same fault at 50/min. Now the gap between bottles (1200 ms) is longer than the 1000 ms pair timeout.',
+    actions: [startInfeedAt(3000)],
+    expect: [{ label: 'Bottle 4 rejected (timeout, uninspected)', check: s => rejected(s, 4) },
+      { label: 'Bottle 7 rejected', check: s => rejected(s, 7) },
+      { label: 'No other good bottle rejected', check: noFalseExcept(4) }, { label: 'No bad bottle reaches packing', check: noEscapes }] },
+
+  { id: 'double', name: '5 · Product sensor double-counts', bottles: 12, types: { 8: 'frontFail' }, flags: { 4: { psDouble: true } },
+    desc: 'The product sensor (X2.4) chatters on bottle 4 and counts it twice. Bottle 8 has a bad front label.',
+    actions: [startInfeedAt(3000)],
+    expect: [{ label: 'Bottle 8 rejected', check: s => rejected(s, 8) },
+      { label: 'No good bottle rejected', check: noFalse }, { label: 'No bad bottle reaches packing', check: noEscapes },
+      { label: 'PLC tracking empty after the run (no leaked units)', check: nothingPending }] },
+
+  { id: 'rsmiss', name: '6 · Reject sensor misses a bad bottle', bottles: 14, types: { 4: 'frontFail', 9: 'backFail' }, flags: { 4: { rsMiss: true } },
+    desc: 'Bottle 4 is bad and the reject sensor (X3.0) misses it, so it cannot be pushed. Bottle 9 is also bad and everything after that should recover.',
+    actions: [startInfeedAt(3000)],
+    expect: [{ label: 'Bottle 9 rejected', check: s => rejected(s, 9) },
+      { label: 'No good bottle rejected', check: noFalse },
+      { label: 'Only bottle 4 escapes (unavoidable)', check: s => s.stats.escapedBad <= 1 },
+      { label: 'PLC tracking empty after the run', check: nothingPending },
+      { label: 'Escaped bad bottle 4 is alarmed by the PLC (input register 4, bit 0)', check: (s, S) => (S.alarmsSeen & 1) !== 0 },
+      { label: 'PC app shows and logs the escaped-reject alarm', check: s => s.pc.alarmLog.some(a => a.raised && a.bit === 1) }] },
+
+  { id: 'linkdown', name: '7 · Both camera Modbus links down', bottles: 6, types: {},
+    setup: s => { s.cams.F.plcLink = false; s.cams.B.plcLink = false; },
+    desc: 'The PLC cannot read either camera. Every bottle is uninspected as far as the PLC knows, so it should reject them all (fail-safe).',
+    actions: [startInfeedAt(3000)],
+    expect: [{ label: 'All 6 bottles rejected as TIMEOUT', check: s => [1, 2, 3, 4, 5, 6].every(i => rejected(s, i)) },
+      { label: 'No uninspected bottle reaches packing', check: s => s.stats.passedGood === 0 }] },
+
+  { id: 'pcoff', name: '8 · PC app goes offline', bottles: 16, types: { 9: 'frontFail' },
+    desc: 'The PC app stops when bottle 4 enters the main belt and restarts 6 s later. Bottle 9 (bad) passes the cameras during the outage.',
+    actions: [startInfeedAt(3000),
+      { when: bottlePast(4, 0), do: (s, S) => { s.setPcOnline(false); S.marks.off = s.t; } },
+      { when: afterMark('off', 1500), do: (s, S) => { S.amber = s.g.io.DO_StackLight_Amber; S.infeedOn = s.g.io.DO_InfeedRun; } },
+      { when: afterMark('off', 6000), do: (s, S) => { s.setPcOnline(true); S.marks.on = s.t; } },
+      { when: afterMark('on', 1500), do: (s, S) => { S.green = s.g.io.DO_StackLight_Green; } }],
+    expect: [{ label: 'Stack light amber while PC offline', check: (s, S) => S.amber },
+      { label: 'Infeed keeps running without PC', check: (s, S) => S.infeedOn },
+      { label: 'Bottle 9 rejected', check: s => rejected(s, 9) },
+      { label: 'Green again after PC returns', check: (s, S) => S.green }, { label: 'No bad bottle reaches packing', check: noEscapes }] },
+
+  { id: 'air', name: '9 · Air pressure lost', bottles: 12, types: { 7: 'backFail' },
+    desc: 'Air drops (X3.1) just as bad bottle 7 approaches the pusher, and comes back 2.5 s later. Docs: infeed stops without air; conveyor is not gated by air.',
+    actions: [startInfeedAt(3000),
+      { when: bottlePast(7, GEOM.rsX - 0.35), do: (s, S) => { s.setAir(false); S.marks.off = s.t; } },
+      { when: afterMark('off', 300), do: (s, S) => { S.infeedStopped = !s.g.io.DO_InfeedRun; } },
+      { when: afterMark('off', 2500), do: (s, S) => { s.setAir(true); S.marks.on = s.t; } },
+      { when: afterMark('on', 300), do: (s, S) => { S.infeedBack = s.g.io.DO_InfeedRun; } }],
+    expect: [{ label: 'Infeed stops while air is lost', check: (s, S) => S.infeedStopped },
+      { label: 'Infeed resumes by itself', check: (s, S) => S.infeedBack },
+      { label: 'Bottle 7 rejected', check: s => rejected(s, 7) }, { label: 'No bad bottle reaches packing', check: noEscapes }] },
+
+  { id: 'airbypass', name: '9b · Air lost, admin air bypass', bottles: 16, types: { 9: 'frontFail' },
+    desc: 'Air drops as bottle 3 enters the belt. The admin turns on the air bypass (HR44): infeed and conveyor run again, stack amber. The PC drops out for 2 s during the bypass. Bad bottle 9 is flagged and the reject fires, but with no air the pusher cannot move, so it is removed by hand. Air returns: the bypass ends by itself after 2 s.',
+    actions: [startInfeedAt(3000),
+      { when: bottlePast(3, 0), do: (s, S) => { s.setAir(false); S.marks.off = s.t; } },
+      { when: afterMark('off', 800), do: (s, S) => { S.stoppedNoAir = !s.g.io.DO_InfeedRun && !s.g.io.DO_LineRunEnable; s.airBypass(true); S.marks.byp = s.t; } },
+      { when: afterMark('byp', 800), do: (s, S) => { const io = s.g.io; S.runs = io.DO_InfeedRun && io.DO_LineRunEnable; S.amber = io.DO_StackLight_Amber && !io.DO_StackLight_Green; S.bit = (s.g.mb.HR_PlcStatus & K.PLC_STATUS_AIR_BYPASS) !== 0; S.airBitOff = (s.g.mb.HR_PlcStatus & K.PLC_STATUS_AIR_PRESSURE_OK) === 0; } },
+      { when: afterMark('byp', 2500), do: (s, S) => { s.setPcOnline(false); S.marks.pcoff = s.t; } },
+      { when: afterMark('pcoff', 2000), do: (s, S) => { const io = s.g.io; S.keeps = io.DO_InfeedRun && io.DO_LineRunEnable && s.prg.airBypassActive; s.setPcOnline(true); } },
+      { when: bottlePast(9, GEOM.rsX + 0.15), do: (s, S) => { s.setAir(true); S.marks.on = s.t; } },
+      { when: afterMark('on', 1000), do: (s, S) => { S.heldWhileSettling = s.g.mb.HR_AirBypassCommand === 1; } },
+      { when: afterMark('on', 3000), do: (s, S) => { S.cleared = s.g.mb.HR_AirBypassCommand === 0 && !s.prg.airBypassActive; S.green = s.g.io.DO_StackLight_Green; s.setAir(false); S.marks.off2 = s.t; } },
+      { when: afterMark('off2', 600), do: (s, S) => { S.stopsAgain = !s.g.io.DO_InfeedRun && !s.g.io.DO_LineRunEnable; s.setAir(true); } }],
+    expect: [{ label: 'No air: infeed and conveyor stop', check: (s, S) => S.stoppedNoAir },
+      { label: 'Bypass on: infeed and conveyor run again', check: (s, S) => S.runs },
+      { label: 'Stack light amber during the bypass', check: (s, S) => S.amber },
+      { label: 'PLC reports bypass active, air still shown as lost', check: (s, S) => S.bit && S.airBitOff },
+      { label: 'PC offline during the bypass: line keeps running', check: (s, S) => S.keeps },
+      { label: 'Bottle 9 decided FAIL and the reject fired (no air: removed by hand)', check: s => { const b = B(s, 9); return !!(b && b.decision && b.decision.outcome === 2) && s.stats.fires >= 1; } },
+      { label: 'Bypass kept while air settles (under 2 s)', check: (s, S) => S.heldWhileSettling },
+      { label: 'Air back for 2 s: bypass ends by itself, green again', check: (s, S) => S.cleared && S.green },
+      { label: 'Air lost again later: line stops (bypass does not return)', check: (s, S) => S.stopsAgain },
+      { label: 'No good bottle rejected', check: noFalse }] },
+
+  { id: 'clearsetup', name: '9c · Sensor set-up (40 hand waves), then Clear PLC queue', bottles: 12, types: { 1: 'frontFail', 3: 'backFail' },
+    desc: 'Infeed stopped, conveyor running. Someone waves a hand over the product sensor 40 times while setting it up: 40 false packs fill the belt list and the reject queue (32 each). The admin presses Clear PLC queue, then starts the infeed. Bottles 1 and 3 are bad.',
+    actions: [
+      { when: s => s.t >= 1000, do: (s, S) => handWaves(s, 1500, 40, 300) },
+      { when: s => s.t >= 14500, do: (s, S) => { S.fullBefore = s.prg.beltCount >= 32; s.clearQueue(); S.marks.clr = s.t; } },
+      { when: afterMark('clr', 200), do: (s, S) => { S.empty = s.prg.beltCount === 0 && s.prg.fbRejectQueue.count === 0 && s.prg.fbCameraPair.PendingCount === 0 && s.g.mb.HR_ClearQueueCommand === 0; s.startInfeed(); } }],
+    expect: [{ label: 'Before the clear: belt list full of false packs', check: (s, S) => S.fullBefore },
+      { label: 'Clear empties belt list, reject queue and pairing slots', check: (s, S) => S.empty },
+      { label: 'Bottles 1 and 3 rejected', check: s => rejected(s, 1) && rejected(s, 3) },
+      { label: 'No bad bottle reaches packing', check: noEscapes }, { label: 'No good bottle rejected', check: noFalse },
+      { label: 'No tracking errors', check: noMismatch }] },
+
+  { id: 'clearleft', name: '9d · Clear PLC queue with bottles still on the belt', bottles: 16, types: { 6: 'frontFail' },
+    desc: 'The admin stops the infeed and presses Clear PLC queue while bottles are still between the product sensor and the reject station (the warning was ignored). Those bottles are now untracked: the fail-safe pushes every one of them off. Production then restarts normally.',
+    actions: [startInfeedAt(3000),
+      { when: bottlePast(8, GEOM.psX + 0.05), do: (s, S) => { s.stopInfeed(); S.left = s.bottles.filter(b => b.state === 'line' && b.x > GEOM.psX && b.x < GEOM.rsX).map(b => b.id); s.clearQueue(); S.marks.clr = s.t; } },
+      { when: afterMark('clr', 8000), do: (s, S) => { s.startInfeed(); } }],
+    expect: [{ label: 'Bottles left on the belt at the clear are all pushed off (fail-safe)', check: (s, S) => S.left && S.left.length >= 2 && S.left.every(id => rejected(s, id)) },
+      { label: 'No bad bottle reaches packing', check: noEscapes },
+      { label: 'After the restart, no good bottle is rejected', check: (s, S) => s.bottles.filter(b => S.left && b.id > Math.max(...S.left) && b.rejected && b.front === 'good' && b.back === 'good').length === 0 },
+      { label: 'Nothing left pending at the end', check: nothingPending }] },
+
+  { id: 'wrap', name: '10 · PLC clock rolls over (49.7 days)', bottles: 14, types: { 7: 'frontFail', 8: 'backFail' },
+    desc: 'The PLC TIME() counter wraps from 4,294,967,295 ms to 0 while bottles 6–8 are being inspected. This happens after ~49.7 days of PLC uptime.',
+    setup: s => { s.clockOffset = U32(4294967296 - 11850); },
+    actions: [startInfeedAt(3000), { when: s => s.t >= 11850, do: s => s.L('PLC TIME() rolled over to 0', 'warn') }],
+    expect: [{ label: 'Bottles 7 and 8 rejected', check: s => rejected(s, 7) && rejected(s, 8) },
+      { label: 'No good bottle rejected', check: noFalse }, { label: 'No bad bottle reaches packing', check: noEscapes }] },
+
+  { id: 'pulse', name: '11 · Long reject pulse at high rate', bottles: 14, types: { 6: 'frontFail' }, params: { feedRate: 150 },
+    setup: s => { s.pc.settings.rejectPulse = 700; },
+    desc: '150 bottles/min with the reject pulse (HR18) set to 700 ms in PC Settings. Bottle 6 is bad.',
+    actions: [startInfeedAt(3000)],
+    expect: [{ label: 'Bottle 6 rejected', check: s => rejected(s, 6) },
+      { label: 'No good bottle rejected', check: noFalse }] },
+
+  { id: 'estopreset', name: '12 · E-stop, then RESET with bottles on the belt', bottles: 14, types: { 9: 'frontFail' },
+    desc: 'An operator hits the E-stop when bottle 6 reaches the cameras, releases it 2 s later and presses the physical RESET button (X2.6) out of habit. Bottle 9 (bad) is still on the infeed side.',
+    maxT: 60000,
+    actions: [startInfeedAt(3000),
+      { when: bottlePast(6, GEOM.camX), do: (s, S) => { s.setEstop(true); S.marks.e = s.t; } },
+      { when: afterMark('e', 2000), do: (s, S) => { s.setEstop(false); s.pressReset(300); } }],
+    expect: [{ label: 'Line restarts after E-stop release', check: s => s.stats.fed === 14 },
+      { label: 'Bottle 9 rejected', check: s => rejected(s, 9) },
+      { label: 'Bottles tracked correctly after RESET (no mismatch)', check: noMismatch },
+      { label: 'No good bottle rejected', check: noFalse }, { label: 'No bad bottle reaches packing', check: noEscapes }] },
+
+  { id: 'settings', name: '13 · Slower belt, windows set in PC Settings', bottles: 14, types: { 6: 'frontFail', 10: 'backFail' },
+    params: { beltSpeed: 0.4 },
+    /* Windows for 0.4 m/s: camera eye 0.40 m → 1000 ms + 375 ms (360 camera + 15 read) → window 1000-50 .. 1375+200; reject eye 1.65 m → 4125 ±200 */
+    setup: s => Object.assign(s.pc.settings, { camWinMin: 950, camWinMax: 1575, rejWinMin: 2050, rejWinMax: 2450 }),
+    desc: 'The belt runs at 0.4 m/s instead of 0.5. A supervisor has entered the measured windows in PC Settings → Line timing (camera 950–1575 ms, reject sensor 3925–4325 ms). The PC writes them to holding registers 38–41 and the PLC must track every bottle with them. Bottles 6 and 10 are bad.',
+    maxT: 90000,
+    actions: [startInfeedAt(3000)],
+    expect: [{ label: 'PLC received the windows from the PC (HR38–41)', check: s => s.g.mb.HR_CamWindowMinMs === 950 && s.g.mb.HR_CamWindowMaxMs === 1575 && s.g.mb.HR_RejWindowMinMs === 2050 && s.g.mb.HR_RejWindowMaxMs === 2450 },
+      { label: 'Bottles 6 and 10 rejected', check: s => rejected(s, 6) && rejected(s, 10) },
+      { label: 'No good bottle rejected', check: noFalse }, { label: 'No bad bottle reaches packing', check: noEscapes },
+      { label: 'Every bottle tracked correctly (no mismatch)', check: noMismatch },
+      { label: 'No PLC alarm', check: (s, S) => !S.alarmsSeen }] },
+
+  { id: 'rejdelay', name: '15 · Reject output delay 150 ms', bottles: 14,
+    types: { 5: 'backFail', 9: 'frontFail' },
+    desc: 'Settings > Line timing > Output delay = 150 ms (HR19). The PLC waits for 150 ms of belt running after a bad bottle reaches the reject sensor, then fires the pusher. Bottles 5 and 9 are bad; both must still be pushed off, and no good bottle touched.',
+    setup: s => { s.pc.settings.rejectOutputDelay = 150; s.pushDelays = []; },
+    maxT: 40000,
+    actions: [startInfeedAt(3000)],
+    expect: [{ label: 'PLC received the delay from the PC (HR19 = 150)', check: s => s.g.mb.HR_RejectOutputDelayMs === 150 },
+      { label: 'Pusher fired 150 ms (±1 scan) after the reject sensor, every time', check: s => s.pushDelays.length >= 2 && s.pushDelays.every(d => d >= 150 && d <= 175) },
+      { label: 'Bottles 5 and 9 rejected', check: s => rejected(s, 5) && rejected(s, 9) },
+      { label: 'No bad bottle reaches packing', check: noEscapes },
+      { label: 'No good bottle rejected', check: noFalseExcept() }] },
+  { id: 'calrecords', name: '16 · Learn mode records with a wrong reject window', bottles: 8, params: { feedRate: 20 },
+    desc: 'Learn mode (F13): the PLC publishes one timing record per bottle on input registers 6–11. The reject window is set far too early (200–400 ms) on purpose, like a line that was never calibrated. The records must still give every bottle its own camera and reject-sensor times, because they use their own first-in first-out order, not the reject window.',
+    setup: s => Object.assign(s.pc.settings, { rejWinMin: 200, rejWinMax: 400 }),
+    maxT: 40000,
+    actions: [startInfeedAt(3000), { when: s => s.t >= 3200, do: (s, S) => { if (S.from === undefined) { s.clearQueue(); S.from = s.pc.calSamples.length; } } }],
+    expect: [
+      { label: 'At least 6 bottle records published', check: (s, S) => s.pc.calSamples.length - (S.from || 0) >= 6 },
+      { label: 'Every record has both camera results', check: (s, S) => s.pc.calSamples.slice(S.from || 0).every(r => r.frontMs > 0 && r.backMs > 0) },
+      { label: 'Reject-sensor times match the belt travel (±60 ms), not repeated or growing', check: (s, S) => {
+          const expect = (GEOM.rsX - GEOM.psX) / s.p.beltSpeed * 1000; const rs = s.pc.calSamples.slice(S.from || 0).map(r => r.rejectMs);
+          return rs.length > 0 && rs.every(v => Math.abs(v - expect) <= 60); } },
+      { label: 'Camera result times come before the reject sensor', check: (s, S) => s.pc.calSamples.slice(S.from || 0).every(r => Math.max(r.frontMs, r.backMs) < r.rejectMs) }] },
+  { id: 'late120', name: '14 · Late camera result at 120/min', bottles: 30, params: { feedRate: 120 },
+    types: { 16: 'backFail', 20: 'frontFail', 24: 'backFail' }, flags: { 8: { backSlow: true } },
+    desc: '120 bottles/min (500 ms apart) with a 360 ms camera. The back camera takes 1.5 s longer than usual on bottle 8, so the next results queue behind it and arrive in a burst. Bottles 16, 20 and 24 are bad. The camera window must recover by itself: bottles caught in the burst are rejected as timeouts (fail-safe), and later bottles must still be judged on their own results. With a window starting too early (600 ms) two bad bottles reached packing.',
+    maxT: 60000,
+    actions: [startInfeedAt(3000)],
+    expect: [{ label: 'Bottles 16, 20 and 24 rejected', check: s => rejected(s, 16) && rejected(s, 20) && rejected(s, 24) },
+      { label: 'No bad bottle reaches packing', check: noEscapes },
+      { label: 'Only bottles 8–10 (caught in the late burst) rejected as timeouts', check: noFalseExcept(8, 9, 10) },
+      { label: 'Tracking recovers after the burst (at most 1 tracking error)', check: s => s.stats.mismatches <= 1 }] },
+];
+
+const api = { Sim, SCENARIOS, GEOM, TYPES, OUTCOME, K, U16, U32, CAM_CFG_REGS, REASON_TXT };
+if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.BlendcorSim = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+<script>
+(function(){
+'use strict';
+const {Sim,SCENARIOS,GEOM,TYPES,OUTCOME,K}=window.BlendcorSim;
+const sim=new Sim();
+let running=true, speed=1, selected=null, logFilter='all', freePlayStarted=false;
+const LOGIC_NOTE='One PLC logic: the CODESYS project 1BlendcorInspection.project with line-logic fixes F1–F8 (19 Nov 2026; compiled, not yet downloaded). Line Reset clears the stop only and keeps tracking; reject queue keyed by sequence; camera and reject-eye position windows on a belt-running clock; product-sensor pitch lockout; no TIME() ordering; no air stops the conveyor; reject pulse capped at 300 ms; PLC alarms on input register 4, shown by the PC app. The tracking windows, pitch lockout and pulse ceiling come from PC Settings → Line timing, written to holding registers 38–43 every poll.';
+/* What each scenario exercises, and which fix covers it (Testing/2026-11-19 Line Logic Test Report.md). */
+const COVER={
+ normal:{fix:'Baseline',what:'Normal production with two bad labels; also checks no PLC alarm is raised.'},
+ cross:{fix:'F1, F2',what:'Cross-pack stops the line at the reject station; Line Reset keeps tracking of bottles still on the belt (finding F-02).'},
+ miss80:{fix:'F3',what:'A missed back-camera trigger at a 750 ms gap: the position window marks the side MISSING instead of shifting results (F-04).'},
+ miss50:{fix:'F3',what:'Same fault at 50/min.'},
+ double:{fix:'F4',what:'Product-sensor chatter is ignored by the pitch lockout, so no phantom units leak (F-03, F-10).'},
+ rsmiss:{fix:'F3, F8 + PC app',what:'The reject eye misses a bad bottle: the window drops it without shifting later pushes, the PLC raises the escaped-reject alarm and the PC app shows and logs it (F-05).'},
+ linkdown:{fix:'Fail-safe',what:'No camera results reach the PLC, so every pack is rejected as a timeout.'},
+ pcoff:{fix:'Watchdog',what:'PC app offline: stack goes amber, the infeed keeps running, rejects still work.'},
+ air:{fix:'F6',what:'No air stops the conveyor too, so a queued reject is not carried past a pusher with no air (F-08).'},
+ wrap:{fix:'F5',what:'PLC TIME() rolls over after 49.7 days; tracking uses the belt clock, not TIME() (F-06).'},
+ pulse:{fix:'F7',what:'A 700 ms reject pulse at 150/min is capped at 300 ms so the next bottle is not swept (F-09).'},
+ settings:{fix:'HR38–43',what:'Belt at 0.4 m/s with matching windows (camera 950–1575 ms) entered in PC Settings: the PC writes registers 38–41 and the PLC tracks every bottle. With the 0.5 m/s defaults the same run fails.'},
+ late120:{fix:'F3 window',what:'A camera result 1.5 s late at 120/min (500 ms gap, 360 ms camera): bottles caught in the burst are rejected as timeouts and tracking recovers. The camera window must start just below the camera eye (750 ms); starting at 600 let a pack that had not reached the camera take shifted results.'},
+ estopreset:{fix:'F1, F2',what:'RESET after an E-stop with a reject pending: tracking kept and the keyed queue still fires (F-01, F-02).'},
+};
+function runHeadless(sc){const s=new Sim();s.loadScenario(sc);let g=0;while(!s.scenario.done&&g++<600000)s.step1();return s.scenario.result||[];}
+function renderResults(res){let p=0,n=0;
+ let h=`<table><tr><th>Scenario</th><th>Fix</th><th>Checks</th></tr>`;
+ for(const sc of SCENARIOS){const r=res[sc.id],ok=r.filter(x=>x.ok).length;p+=ok;n+=r.length;
+  h+=`<tr title="${(COVER[sc.id]||{}).what||''}"><td>${sc.name.replace(/^(\d+) · /,'$1 ')}</td><td>${(COVER[sc.id]||{}).fix||''}</td><td style="color:var(--${ok===r.length?'ok':'bad'})">${ok}/${r.length}</td></tr>`;}
+ h+=`<tr><th>Total</th><th></th><th>${p}/${n}</th></tr></table>`;
+ const fails=SCENARIOS.filter(sc=>res[sc.id].some(x=>!x.ok));
+ h+=fails.length?`<div class="sub">Failed checks</div>`+fails.map(sc=>`<div class="fixbox"><b>${sc.name}</b><br>${res[sc.id].filter(x=>!x.ok).map(x=>`<span class="no">✘ ${x.label}</span>`).join('<br>')}<br>${(COVER[sc.id]||{}).what||''}</div>`).join('')
+  :`<div class="ok" style="margin-top:6px">✔ Every check passes on the current PLC logic.</div>`;
+ return h;}
+const $=id=>document.getElementById(id);
+const el=(tag,attrs,...kids)=>{const e=document.createElement(tag);if(attrs)for(const[k,v]of Object.entries(attrs)){if(k==='class')e.className=v;else if(k.startsWith('on'))e.addEventListener(k.slice(2),v);else if(k==='html')e.innerHTML=v;else e.setAttribute(k,v);}for(const c of kids)if(c!=null)e.append(c.nodeType?c:document.createTextNode(c));return e;};
+
+/* ================= LEFT PANEL ================= */
+const L=$('left');
+function section(parent,title,build,closed){const h=el('h2',{class:closed?'closed':''},title);const s=el('div',{class:'sec'+(closed?' closed':'')});h.onclick=()=>{h.classList.toggle('closed');s.classList.toggle('closed');};parent.append(h,s);build(s);return s;}
+function slider(parent,label,min,max,step,get,set,fmt){const v=el('span');const r=el('input',{type:'range',min,max,step});r.value=get();const upd=()=>v.textContent=(fmt||(x=>x))(+r.value);r.oninput=()=>{set(+r.value);upd();};upd();parent.append(el('div',{class:'sl'},el('div',{class:'hd'},el('span',null,label),v),r));return {r,upd,sync:()=>{r.value=get();upd();}};}
+function toggle(parent,label,get,set){const c=el('input',{type:'checkbox'});c.checked=get();c.onchange=()=>set(c.checked);const l=el('label',{class:'tog'},c,label);parent.append(l);return {c,sync:()=>c.checked=get()};}
+const syncers=[];
+
+section(L,'Simulation',s=>{
+ const play=el('button',{class:'pri grow',onclick:()=>{running=!running;}},'Pause');
+ const step=el('button',{onclick:()=>{sim.advance(sim.p.scanMs);}},'Step 1 scan');
+ const rst=el('button',{class:'stop',onclick:()=>{startFreePlay();}},'Reset line');
+ s.append(el('div',{class:'row'},play,step,rst));
+ const sp=el('select');[0.1,0.25,0.5,1,2,4].forEach(v=>sp.append(el('option',{value:v},v+'× speed')));sp.value=1;sp.onchange=()=>speed=+sp.value;
+ s.append(sp);
+ s.append(el('div',{class:'sub'},'PLC logic'));
+ s.append(el('div',{class:'note'},LOGIC_NOTE));
+ const clk=el('div',{class:'note'});s.append(clk);
+ syncers.push(()=>{play.textContent=running?'Pause':'Play';play.className=running?'grow':'pri grow';step.disabled=running;
+  clk.innerHTML=`Sim time <b>${(sim.t/1000).toFixed(2)} s</b> · PLC scans ${sim.scanCount} · PLC TIME() ${sim.plcTime().toLocaleString()} ms`;});
+});
+
+let scenSel,scenDesc,scenRes;
+section(L,'Test scenarios',s=>{
+ scenSel=el('select');scenSel.append(el('option',{value:''},'— Free play (random mix) —'));
+ SCENARIOS.forEach(sc=>scenSel.append(el('option',{value:sc.id},sc.name)));
+ scenDesc=el('div',{class:'note'},'Pick a scripted test. Each one checks the line against what the design is meant to do and marks every expectation PASS or FAIL.');
+ const run=el('button',{class:'pri grow',onclick:()=>{const sc=SCENARIOS.find(x=>x.id===scenSel.value);if(!sc){startFreePlay();return;}sim.loadScenario(sc);selected=null;running=true;resetVisuals();syncAll();}},'Run scenario');
+ scenSel.onchange=()=>{const sc=SCENARIOS.find(x=>x.id===scenSel.value);scenDesc.textContent=sc?sc.desc:'Random mix of good and bad bottles. Use the controls below to inject faults.';};
+ scenRes=el('div',{class:'res'});
+ s.append(scenSel,scenDesc,el('div',{class:'row'},run),scenRes);
+ syncers.push(()=>{const S=sim.scenario;if(!S){scenRes.innerHTML='';return;}
+  if(!S.done){scenRes.innerHTML=`<div class="note">Running <b>${S.def.name}</b>… ${sim.stats.fed}/${S.def.bottles} bottles fed</div>`;return;}
+  const n=S.result.filter(r=>r.ok).length;const cv=COVER[S.def.id];
+  scenRes.innerHTML=`<div class="note"><b>${n}/${S.result.length}</b> design expectations met</div>`+S.result.map(r=>`<div class="${r.ok?'ok':'no'}">${r.ok?'✔':'✘'} ${r.label}</div>`).join('')+
+   (cv?`<div class="fixbox"><span class="fixlbl">${cv.fix}:</span> ${cv.what}</div>`:'');});
+});
+
+section(L,'Full test run (all scenarios)',s=>{
+ s.append(el('div',{class:'note'},'Runs all 14 scripted scenarios on the current PLC logic in the background (about 1 s) and lists any failed check. Hover a row to see what it exercises.'));
+ const out=el('div',{class:'res'});
+ const go=el('button',{class:'pri grow',onclick:()=>{go.disabled=true;out.innerHTML='<div class="note">Running…</div>';
+  const res={};let i=0;
+  const next=()=>{if(i>=SCENARIOS.length){out.innerHTML=renderResults(res);go.disabled=false;return;}
+   const sc=SCENARIOS[i++];res[sc.id]=runHeadless(sc);out.innerHTML=`<div class="note">Running… ${i}/${SCENARIOS.length}</div>`;setTimeout(next,0);};next();}},'Run all scenarios');
+ s.append(el('div',{class:'row'},go),out);
+});
+
+section(L,'PC app (operator screen)',s=>{
+ s.append(el('div',{class:'row'},el('button',{class:'pri grow',onclick:()=>sim.startInfeed()},'Start infeed'),el('button',{class:'stop grow',onclick:()=>sim.stopInfeed()},'Stop infeed')));
+ s.append(el('div',{class:'row'},el('button',{class:'grow',onclick:()=>sim.airBypass(true)},'Air bypass ON (admin)'),el('button',{class:'grow',onclick:()=>sim.airBypass(false)},'Air bypass OFF')));
+ s.append(el('div',{class:'note'},'Air bypass (HR44): with air lost, the line runs again and the stack light is amber. The pusher cannot move without air, so failed bottles are removed by hand. Ends by itself 2 s after air returns.'));
+ s.append(el('div',{class:'row'},el('button',{class:'grow',onclick:()=>sim.lineReset()},'Line Reset (supervisor)')));
+ s.append(el('div',{class:'row'},el('button',{class:'grow',onclick:()=>sim.clearQueue()},'Clear PLC queue (admin)')));
+ s.append(el('div',{class:'note'},'Clear PLC queue (HR45): empties the belt list, pairing slots and reject queue. For one reject window afterwards, any untracked bottle at the reject sensor is pushed off. Stop the infeed and empty the belt first.'));
+ syncers.push(toggle(s,'PC app running (polls PLC every 50 ms)',()=>sim.pc.online,v=>sim.setPcOnline(v)).sync);
+ syncers.push(toggle(s,'Database connected',()=>sim.pc.db,v=>{sim.pc.db=v;sim.L(v?'Database reconnected':'Database DOWN','warn');}).sync);
+ syncers.push(toggle(s,'Front camera TCP link to PC',()=>sim.cams.F.pcLink,v=>sim.cams.F.pcLink=v).sync);
+ syncers.push(toggle(s,'Back camera TCP link to PC',()=>sim.cams.B.pcLink,v=>sim.cams.B.pcLink=v).sync);
+ const st=el('div',{class:'note'});s.append(st);
+ syncers.push(()=>{const pc=sim.pc;const al=[];if(pc.plcAlarms&1)al.push('reject escaped');if(pc.plcAlarms&2)al.push('camera result lost');if(pc.plcAlarms&8)al.push('untracked pack');
+  st.innerHTML=`PC shows infeed: <b>${pc.infeedRunning==null?'unknown':pc.infeedRunning?'RUNNING':'STOPPED'}</b> · line stop: <b>${pc.lineStopActive?'ACTIVE':'no'}</b><br>PLC alarms (input reg 4): <b style="color:var(--${al.length?'bad':'ok'})">${al.length?al.join(', '):'none'}</b> · reject queue ${pc.rejectQueueDepth} · purged ${pc.purgedRejects}<br>Writes HR11 stack = ${['off','green','amber','red'][pc.stackOut]} (PLC no longer reads it) · heartbeat ${pc.heartbeat}`;});
+});
+
+section(L,'Machine panel (hardware)',s=>{
+ const es=el('button',{class:'grow',onclick:()=>sim.setEstop(!sim.phys.estopPressed)},'E-STOP');
+ const rs=el('button',{class:'grow',onclick:()=>sim.pressReset(300)},'RESET (X2.6)');
+ const mr=el('button',{class:'grow'},'Manual reject (hold)');
+ const down=e=>{e.preventDefault();sim.phys.manualReject=true;};const up=()=>{sim.phys.manualReject=false;};
+ mr.addEventListener('pointerdown',down);['pointerup','pointerleave','pointercancel'].forEach(ev=>mr.addEventListener(ev,up));
+ s.append(el('div',{class:'row'},es,rs),el('div',{class:'row'},mr));
+ syncers.push(toggle(s,'Compressed air OK (X3.1)',()=>sim.phys.airOK,v=>sim.setAir(v)).sync);
+ syncers.push(()=>{es.className='grow '+(sim.phys.estopPressed?'stop':'');es.textContent=sim.phys.estopPressed?'E-STOP PRESSED (click to release)':'E-STOP';mr.className='grow '+(sim.phys.manualReject?'on':'');});
+});
+
+section(L,'Product feed',s=>{
+ syncers.push(toggle(s,'Bottles arrive from filler',()=>sim.p.autoFeed,v=>sim.p.autoFeed=v).sync);
+ syncers.push(slider(s,'Feed rate',20,180,5,()=>sim.p.feedRate,v=>sim.p.feedRate=v,v=>v+' /min').sync);
+ syncers.push(slider(s,'Belt speed',0.2,1.0,0.05,()=>sim.p.beltSpeed,v=>sim.p.beltSpeed=v,v=>v.toFixed(2)+' m/s').sync);
+ s.append(el('div',{class:'note'},'The PLC tracking windows come from PC Settings → Line timing (defaults are for 0.5 m/s). Change the belt speed without changing the windows and tracking breaks, exactly as it would on the real line. Use "Fit windows to belt speed" below to enter matching values.'));
+ syncers.push(slider(s,'Random label fails',0,50,1,()=>sim.p.failPct,v=>sim.p.failPct=v,v=>v+' %').sync);
+ syncers.push(slider(s,'Random cross-packs',0,20,1,()=>sim.p.crossPct,v=>sim.p.crossPct=v,v=>v+' %').sync);
+ s.append(el('div',{class:'sub'},'Queue the next bottle'));
+ const q=el('div',{class:'row'});[['good','Good'],['frontFail','Front fail'],['backFail','Back fail'],['bothFail','Both fail'],['cross','Cross-pack']].forEach(([k,l])=>q.append(el('button',{onclick:()=>{sim.typeQueue.push(k);sim.L(`Queued next bottle: ${TYPES[k].label}`);}},l)));
+ s.append(q);const qn=el('div',{class:'note'});s.append(qn);syncers.push(()=>qn.textContent=sim.typeQueue.length?`Queued: ${sim.typeQueue.map(k=>TYPES[k].label).join(', ')}`:'');
+});
+
+section(L,'PC Settings → Line timing',s=>{
+ syncers.push(slider(s,'Pair timeout (HR16)',100,3000,50,()=>sim.pc.settings.timeout,v=>sim.pc.settings.timeout=v,v=>v+' ms').sync);
+ syncers.push(slider(s,'Reject pulse (HR18)',50,1000,10,()=>sim.pc.settings.rejectPulse,v=>sim.pc.settings.rejectPulse=v,v=>v+' ms').sync);
+ syncers.push(slider(s,'Camera trigger pulse (HR17)',10,200,5,()=>sim.pc.settings.camPulse,v=>sim.pc.settings.camPulse=v,v=>v+' ms').sync);
+ syncers.push(slider(s,'Reject output delay (HR19)',0,500,10,()=>sim.pc.settings.rejectDelay,v=>sim.pc.settings.rejectDelay=v,v=>v+' ms').sync);
+ s.append(el('div',{class:'note'},'HR17 and HR19 are written by the PC but the current PLC program never reads them — moving them changes nothing, exactly as on the real line. HR18 is capped at the reject pulse ceiling (HR43) by both the PC and the PLC.'));
+ s.append(el('div',{class:'sub'},'PLC tracking (HR38–43)'));
+ syncers.push(slider(s,'Camera window start (HR38)',0,3000,5,()=>sim.pc.settings.camWinMin,v=>sim.pc.settings.camWinMin=v,v=>v+' ms').sync);
+ syncers.push(slider(s,'Camera window end (HR39)',0,3000,5,()=>sim.pc.settings.camWinMax,v=>sim.pc.settings.camWinMax=v,v=>v+' ms').sync);
+ syncers.push(slider(s,'Reject sensor window start (HR40)',0,10000,25,()=>sim.pc.settings.rejWinMin,v=>sim.pc.settings.rejWinMin=v,v=>v+' ms').sync);
+ syncers.push(slider(s,'Reject sensor window end (HR41)',0,10000,25,()=>sim.pc.settings.rejWinMax,v=>sim.pc.settings.rejWinMax=v,v=>v+' ms').sync);
+ syncers.push(slider(s,'Product sensor lockout (HR42)',0,500,5,()=>sim.pc.settings.pitchLockout,v=>sim.pc.settings.pitchLockout=v,v=>v+' ms').sync);
+ syncers.push(slider(s,'Reject pulse ceiling (HR43)',50,1000,10,()=>sim.pc.settings.rejectPulseMax,v=>sim.pc.settings.rejectPulseMax=v,v=>v+' ms').sync);
+ s.append(el('div',{class:'row'},el('button',{class:'grow',onclick:()=>{const v=sim.p.beltSpeed,st=sim.pc.settings;
+  const trav=(GEOM.camX-GEOM.psX)/v*1000,rej=(GEOM.rsX-GEOM.psX)/v*1000;
+  /* start = travel to the camera eye - 50 (no camera time: the belt clock stops during a stop; not lower, or a pack not yet at the camera takes shifted results); end = travel + camera time + read + 200 */
+  Object.assign(st,{camWinMin:Math.round(trav-50),camWinMax:Math.round(trav+sim.p.camLatency+15+200),rejWinMin:Math.round(rej-200),rejWinMax:Math.round(rej+200)});
+  sim.L(`PC Settings: windows fitted to ${v.toFixed(2)} m/s — camera ${st.camWinMin}–${st.camWinMax} ms, reject sensor ${st.rejWinMin}–${st.rejWinMax} ms`);syncAll();}},'Fit windows to belt speed')));
+ s.append(el('div',{class:'note'},'On site, set these from measured travel times (the PC app has the same fields). The simulator\'s "fit" button stands in for that measurement.'));
+});
+
+section(L,'PC Settings → Cameras (HR22–35)',s=>{
+ for(const[k,n]of[['F','Front'],['B','Back']]){
+  s.append(el('div',{class:'sub'},n+' camera'));
+  const c=sim.pc.camCfg[k];
+  const ip=el('input',{type:'text',value:c.ip,style:'width:100%;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:5px;padding:4px 6px;font:12px var(--mono)'});
+  ip.onchange=()=>{sim.pc.camCfg[k].ip=ip.value.trim();sim.L(`PC Settings: ${n} camera address → ${ip.value.trim()} (HR${k==='F'?22:29}–${k==='F'?25:32})`);};
+  const num=(lbl,key,min,max)=>{const i=el('input',{type:'number',min,max,value:c[key],style:'width:64px;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:5px;padding:3px 5px'});i.onchange=()=>{sim.pc.camCfg[k][key]=+i.value;sim.L(`PC Settings: ${n} ${lbl} → ${i.value}`);};syncers.push(()=>{if(document.activeElement!==i)i.value=sim.pc.camCfg[k][key];});return el('label',{class:'ctrl'},lbl,i);};
+  s.append(el('div',{class:'row'},ip),el('div',{class:'row'},num('Port','port',1,65535),num('Overall reg','overallReg',0,65535),num('Count reg','countReg',0,65535)));
+  syncers.push(()=>{const cc=sim.pc.camCfg[k];if(document.activeElement!==ip)ip.value=cc.ip;});
+ }
+ s.append(el('div',{class:'note'},'Pushed to the PLC every poll. The PLC Modbus master still reads the fixed channels (Overall reg 0, Count reg 1), so a remap here does not change what the PLC sees yet — same as on site (dual-publish-phase1.md).'));
+},true);
+
+section(L,'Cameras',s=>{
+ syncers.push(slider(s,'Inspection time',40,400,10,()=>sim.p.camLatency,v=>sim.p.camLatency=v,v=>v+' ms').sync);
+ syncers.push(slider(s,'Inspection time jitter',0,100,5,()=>sim.p.camJitter,v=>sim.p.camJitter=v,v=>'±'+v+' ms').sync);
+ syncers.push(slider(s,'PLC Modbus master read cycle',10,100,5,()=>sim.p.masterCycle,v=>sim.p.masterCycle=v,v=>v+' ms').sync);
+ for(const [k,n] of [['F','Front'],['B','Back']]){
+  s.append(el('div',{class:'sub'},n+' camera (.'+(k==='F'?205:206)+')'));
+  syncers.push(toggle(s,'Online (running job)',()=>sim.cams[k].running,v=>{sim.cams[k].running=v;sim.L(`${n} camera ${v?'Online':'OFFLINE'}`,'warn');}).sync);
+  syncers.push(toggle(s,'Modbus link to PLC (HR0/HR1)',()=>sim.cams[k].plcLink,v=>{sim.cams[k].plcLink=v;sim.L(`${n} camera Modbus link to PLC ${v?'restored':'DOWN'}`,'warn');}).sync);
+  const b1=el('button',{onclick:()=>{sim.cams[k].armMiss++;}},'Miss next trigger');const b2=el('button',{onclick:()=>{sim.cams[k].armSlow++;}},'Next result +1.5 s');
+  s.append(el('div',{class:'row'},b1,b2));
+  syncers.push(()=>{b1.className=sim.cams[k].armMiss?'armed':'';b2.className=sim.cams[k].armSlow?'armed':'';});
+ }
+});
+
+section(L,'Sensor & PLC faults',s=>{
+ const mk=(key,label)=>{const b=el('button',{onclick:()=>sim.arm[key]++},label);syncers.push(()=>b.className=sim.arm[key]?'armed':'');return b;};
+ s.append(el('div',{class:'sub'},'Product sensor X2.4'),el('div',{class:'row'},mk('psDouble','Double-count next'),mk('psMiss','Miss next')));
+ s.append(el('div',{class:'sub'},'Reject sensor X3.0'),el('div',{class:'row'},mk('rsMiss','Miss next')));
+ s.append(el('div',{class:'sub'},'PC ↔ PLC'));
+ syncers.push(toggle(s,'PC echo read of HR12–15 fails',()=>sim.pc.echoFails,v=>{sim.pc.echoFails=v;sim.L(v?'Fault: PC cannot read HR12–15 — it will write HR13 = 0 every poll':'PC echo read OK','warn');}).sync);
+ s.append(el('div',{class:'row'},el('button',{onclick:()=>{sim.applyWrite(36,0);sim.L('Fault: HR36 = 0 written (reconnect glitch)','warn');}},'Write HR36 = 0 (glitch)')));
+ s.append(el('div',{class:'sub'},'PLC clock'),el('div',{class:'row'},el('button',{onclick:()=>sim.setPlcClockNearWrap(10000)},'Jump to 10 s before TIME() rollover')));
+ s.append(el('div',{class:'note'},'Armed one-shot faults (yellow) apply to the next bottle that reaches that sensor or camera.'));
+});
+
+/* ================= RIGHT PANEL ================= */
+const R=$('right');let rStatus,rScore,rDI,rDO,rRegs,rInt,rCam;
+section(R,'Line status',s=>{rStatus=el('div');s.append(rStatus);});
+section(R,'Scoreboard (ground truth)',s=>{rScore=el('div',{class:'score'});s.append(rScore);});
+section(R,'Digital inputs',s=>{rDI=el('div',{class:'io'});s.append(rDI);});
+section(R,'Digital outputs',s=>{rDO=el('div',{class:'io'});s.append(rDO);});
+section(R,'PLC internals',s=>{rInt=el('div');s.append(rInt);});
+section(R,'Camera → PLC (Modbus master)',s=>{rCam=el('div');s.append(rCam);});
+section(R,'Modbus registers (PLC slave)',s=>{rRegs=el('div');s.append(rRegs);},false);
+
+const DI=[['DI_ExternalProductTrigger','%IX0.4','Product sensor (ON = reflector seen)'],['DI_EmergencyStop_OK','%IX0.5','E-stop healthy'],['DI_ResetLineStop','%IX0.6','Reset button'],['DI_ManualRejectTest','%IX0.7','Manual reject'],['DI_RejectSensor','%IX1.0','Reject sensor (ON = reflector seen)'],['DI_AirPressureOK','%IX1.1','Air OK']];
+const DO=[['DO_InfeedRun','%QX0.0','Infeed run',''],['DO_CameraTriggerBack','%QX0.1','OUT1 spare',''],['DO_RejectSolenoid','%QX0.2','Reject solenoid','a'],['DO_StackLight_Red','%QX0.3','Stack red','r'],['DO_StackLight_Amber','%QX0.4','Stack amber','a'],['DO_StackLight_Green','%QX0.5','Stack green',''],['DO_LineRunEnable','%QX0.6','Conveyor run',''],['DO_SystemReady','%QX0.7','System ready','']];
+function buildIO(c,list){const leds={};for(const[k,a,n,cl]of list){const l=el('i',{class:'led '+(cl||'')});leds[k]=l;c.append(l,el('span',{title:k},n),el('span',{class:'addr'},a));}return leds;}
+const diLeds=buildIO(rDI,DI),doLeds=buildIO(rDO,DO);
+const REGS=[['IR0','HR_PlcStatus','PLC status bits',v=>'0b'+v.toString(2).padStart(4,'0')],['IR1','HR_PlcActiveSequence','Active sequence'],['IR2','HR_PlcTriggerCount','Trigger count'],
+ ['IR3','HR_PlcRejectQueueDepth','Reject queue depth'],['IR4','HR_PlcAlarms','PLC alarm bits',v=>'0b'+v.toString(2).padStart(4,'0')],['IR5','HR_PurgedRejects','Purged rejects'],
+ ['HR10','HR_PcStatus','PC status bits',v=>'0b'+v.toString(2).padStart(5,'0')],['HR11','HR_StackLightMode','Stack mode (not read)'],['HR12','HR_RejectCommand','Reject token (ignored)'],['HR13','HR_LineStopCommand','Line stop (PLC sets)'],
+ ['HR14','HR_RejectReason','Reject reason'],['HR15','HR_LastSequence','Last reject seq'],['HR16','HR_TransactionTimeoutMs','Pair timeout ms'],['HR17','HR_CameraTriggerPulseMs','Cam pulse ms (unused)'],
+ ['HR18','HR_RejectPulseMs','Reject pulse ms'],['HR19','HR_RejectOutputDelayMs','Reject delay (unused)'],['HR20','HR_PcHeartbeat','PC heartbeat'],['HR21','HR_LineResetCommand','Line reset cmd'],
+ ['HR22–28','HR_FrontCamIp0','Front cam cfg',(v,mb)=>`${mb.HR_FrontCamIp0}.${mb.HR_FrontCamIp1}.${mb.HR_FrontCamIp2}.${mb.HR_FrontCamIp3}:${mb.HR_FrontCamModbusPort} r${mb.HR_FrontOverallModbusReg}/${mb.HR_FrontCountModbusReg}`,m=>[m.HR_FrontCamIp0,m.HR_FrontCamIp1,m.HR_FrontCamIp2,m.HR_FrontCamIp3,m.HR_FrontCamModbusPort,m.HR_FrontOverallModbusReg,m.HR_FrontCountModbusReg].join()],
+ ['HR29–35','HR_BackCamIp0','Back cam cfg',(v,mb)=>`${mb.HR_BackCamIp0}.${mb.HR_BackCamIp1}.${mb.HR_BackCamIp2}.${mb.HR_BackCamIp3}:${mb.HR_BackCamModbusPort} r${mb.HR_BackOverallModbusReg}/${mb.HR_BackCountModbusReg}`,m=>[m.HR_BackCamIp0,m.HR_BackCamIp1,m.HR_BackCamIp2,m.HR_BackCamIp3,m.HR_BackCamModbusPort,m.HR_BackOverallModbusReg,m.HR_BackCountModbusReg].join()],
+ ['HR36','HR_InfeedRunCommand','Infeed run cmd'],
+ ['HR38–39','HR_CamWindowMinMs','Camera window ms',(v,mb)=>`${mb.HR_CamWindowMinMs}–${mb.HR_CamWindowMaxMs}`,m=>m.HR_CamWindowMinMs+','+m.HR_CamWindowMaxMs],
+ ['HR40–41','HR_RejWindowMinMs','Reject sensor window ms',(v,mb)=>`${mb.HR_RejWindowMinMs}–${mb.HR_RejWindowMaxMs}`,m=>m.HR_RejWindowMinMs+','+m.HR_RejWindowMaxMs],
+ ['HR42','HR_PitchLockoutMs','Pitch lockout ms'],['HR43','HR_RejectPulseMaxMs','Reject pulse ceiling ms']];
+const regTbl=el('table');regTbl.append(el('tr',null,el('th',null,'Reg'),el('th',null,'Name'),el('th',null,'Value')));const regCells={};const regPrev={};
+for(const[r,k,n,f,sig]of REGS){const v=el('td',{class:'v'});regCells[k]=[v,f,sig];regTbl.append(el('tr',{title:k},el('td',null,r),el('td',null,n),v));}
+rRegs.append(regTbl);
+
+function updRight(){
+ const io=sim.g.io,mb=sim.g.mb,prg=sim.prg;
+ const stopped=prg.fbLineStop.stopLatched,estop=!io.DI_EmergencyStop_OK;
+ const lineTxt=io.DO_LineRunEnable?'<span style="color:var(--ok)">RUNNING</span>':`<span style="color:var(--bad)">STOPPED${stopped?' — cross-pack latch':''}${estop?' — E-stop':''}</span>`;
+ rStatus.innerHTML=`<div class="status"><div class="tower"><i class="r ${io.DO_StackLight_Red?'on':''}"></i><i class="a ${io.DO_StackLight_Amber?'on':''}"></i><i class="g ${io.DO_StackLight_Green?'on':''}"></i></div>
+ <div class="kv">Conveyor: <b>${lineTxt}</b><br>Infeed: <b>${io.DO_InfeedRun?'<span style="color:var(--ok)">RUNNING</span>':'stopped'}</b> <span class="addr">(latch ${prg.infeedLatch?'ON':'off'}${prg.infeedArmed?'':', not armed'})</span><br>
+ PC link (watchdog): <b>${prg.fbPcWatchdog.Online?'<span style="color:var(--ok)">online</span>':'<span style="color:var(--warn)">OFFLINE</span>'}</b><br>Air: <b>${io.DI_AirPressureOK?'OK':'<span style="color:var(--bad)">LOW</span>'}</b></div></div>`;
+ const st=sim.stats;
+ rScore.innerHTML=`<div><b>${st.fed}</b><span>Bottles fed</span></div><div><b>${mb.HR_PlcTriggerCount}</b><span>PLC counted (IR2)</span></div>
+ <div class="okc"><b>${st.passedGood}</b><span>Good → packing</span></div><div class="okc"><b>${st.rejectedBad}</b><span>Bad → reject bin</span></div>
+ <div class="${st.escapedBad?'badc':''}"><b>${st.escapedBad}</b><span>Bad ESCAPED to packing</span></div><div class="${st.falseReject?'badc':''}"><b>${st.falseReject}</b><span>Good wrongly rejected</span></div>`;
+ for(const[k]of DI)diLeds[k].classList.toggle('on',io[k]);for(const[k]of DO)doLeds[k].classList.toggle('on',io[k]);
+ for(const[r,k]of REGS){const[c,f,sig]=regCells[k];const v=sig?sig(mb):mb[k];c.textContent=f?f(mb[k],mb):v;if(regPrev[k]!==v){c.classList.add('chg');regPrev[k]=v;clearTimeout(c._t);c._t=setTimeout(()=>c.classList.remove('chg'),600);}}
+ const now=sim.plcTime();const slots=prg.fbCameraPair.slots(now);
+ const code=c=>c==null?'<span style="color:var(--mut)">–</span>':c===9?'<span style="color:var(--warn)" title="missing: passed the camera window with no result">M</span>':c===1?'<span style="color:var(--ok)">1</span>':c===0?'<span style="color:var(--bad)">0</span>':'<span style="color:var(--purple)">2</span>';
+ const queue=prg.fbRejectQueue.contents(),qr=prg.fbRejectQueue.reasons(),belt=prg.beltContents();
+ rInt.innerHTML=`<div class="sub" style="margin-top:0">Pairing slots (FB_CameraPairTracked) — ${slots.length}/32 · belt clock ${prg.beltClock.toLocaleString()} ms</div>
+ <table><tr><th>Seq</th><th>Bottle</th><th>F</th><th>B</th><th>Waiting</th></tr>${slots.map(x=>`<tr><td>${x.seq}</td><td>#${sim.seqToBottle[x.seq]??'?'}</td><td>${code(x.F)}</td><td>${code(x.B)}</td><td>${x.waiting==null?'':x.waiting+' ms'}</td></tr>`).join('')||'<tr><td colspan=5 style="color:var(--mut)">none open</td></tr>'}</table>
+ <div class="sub">Belt list: product sensor → reject station (${belt.length}/32)</div><div class="chips">${belt.map(q=>`<span class="chip ${queue.includes(q)?'r':''}">${q}</span>`).join('')||'<span class="note">empty</span>'}</div>
+ <div class="sub">Reject queue (${queue.length}/32) — fires when head = arriving seq · ✕ = cross-pack (stops line on fire), t = timeout</div><div class="chips">${queue.map((q,i)=>`<span class="chip r" title="${BlendcorSim.REASON_TXT[qr[i]]}" style="${qr[i]===3?'border-color:var(--purple);color:#e2d2ff':''}">${i===0?'▶ ':''}${q}${qr[i]===3?' ✕':qr[i]===2?' t':''}</span>`).join('')||'<span class="note">empty</span>'}</div>
+ <div class="kv" style="margin-top:6px">Last pair: seq <b>${sim.g.cr.LastPairSequence}</b> → <b>${OUTCOME[sim.g.cr.LastPairOutcome]||'–'}</b> · Solenoid ${prg.fbRejectQueue.RejectActive?'<b style="color:var(--warn)">ON</b>':'off'} · Last fired seq <b>${prg.fbRejectQueue.LastFiredSequence||'–'}</b> (${BlendcorSim.REASON_TXT[prg.fbRejectQueue.LastFiredReason]})</div>`;
+ const cr=sim.g.cr;
+ rCam.innerHTML=`<table><tr><th></th><th>Camera HR0</th><th>HR1 count</th><th>PLC copy</th></tr>
+ <tr><td>Front</td><td>${code(sim.cams.F.overall)}</td><td>${sim.cams.F.count}</td><td>${code(cr.FrontOverall)} / ${cr.FrontInspectCount}${sim.cams.F.plcLink?'':' <span style="color:var(--bad)">link down</span>'}</td></tr>
+ <tr><td>Back</td><td>${code(sim.cams.B.overall)}</td><td>${sim.cams.B.count}</td><td>${code(cr.BackOverall)} / ${cr.BackInspectCount}${sim.cams.B.plcLink?'':' <span style="color:var(--bad)">link down</span>'}</td></tr></table>
+ <div class="note">Overall: 1 = pass, 0 = fail, 2 = cross-pack. The PLC only takes a result when the count changes.</div>`;
+}
+
+/* ================= HUD / LOG / INSPECTOR ================= */
+const views={Overview:[[1.1,0.75,-0.1],[-0.4,2.5,3.7]],'Camera station':[[1.3,0.85,0],[2.1,1.45,1.35]],'Reject station':[[2.55,0.8,0.2],[3.6,2.0,2.2]],'Infeed':[[-0.8,0.8,0],[-2.6,2.0,2.6]],'Top':[[1.0,0.8,0],[1.0,6.5,0.01]]};
+for(const n of Object.keys(views))$('hud').append(el('button',{onclick:()=>flyTo(n)},n));
+const showLabels=el('button',{class:'on',onclick:()=>{labelsOn=!labelsOn;showLabels.classList.toggle('on',labelsOn);}},'Labels');let labelsOn=true;$('hud').append(showLabels);
+const logEl=$('log');let logLen=-1,logLast=null;
+const logHead=$('loghead');
+const fAll=el('button',{class:'on',onclick:()=>{logFilter='all';fAll.classList.add('on');fBad.classList.remove('on');logLen=-1;}},'All events');
+const fBad=el('button',{onclick:()=>{logFilter='bad';fBad.classList.add('on');fAll.classList.remove('on');logLen=-1;}},'Problems only');
+logHead.append(fAll,fBad,el('span',{class:'note',style:'margin-left:auto'},'Event log'));const logBody=el('div');logEl.append(logBody);
+function updLog(){const last=sim.log[sim.log.length-1];if(sim.log.length===logLen&&last===logLast)return;logLen=sim.log.length;logLast=last;
+ const items=sim.log.filter(l=>logFilter==='all'||l.lvl!=='info').slice(-150);
+ const atBottom=logEl.scrollTop+logEl.clientHeight>=logEl.scrollHeight-30;
+ logBody.innerHTML=items.map(l=>`<div class="${l.lvl}"><span class="t">${(l.t/1000).toFixed(3)}s</span>${l.msg.replace(/</g,'&lt;')}</div>`).join('');
+ if(atBottom)logEl.scrollTop=logEl.scrollHeight;}
+const insp=$('inspector');
+function updInspector(){const b=selected&&sim.bottleById(selected);
+ if(!b){insp.innerHTML='<div class="sub" style="margin-top:0">Bottle inspector</div><div class="note">Click a bottle in the 3D view to see what the cameras saw and how the PLC tracked it.</div>';return;}
+ const d=b.decision;const c=x=>x==null?'–':x===1?'pass':x===0?'FAIL':'CROSS';
+ const src=b.seqs.map(q=>{const m=sim.srcMap[q]||{};return `seq ${q}: F from #${m.F??'–'}, B from #${m.B??'–'}`;}).join('<br>');
+ insp.innerHTML=`<div class="sub" style="margin-top:0">Bottle #${b.id}</div><div class="kv">Truth: <b>${TYPES[b.type].label}</b><br>Front cam saw: <b>${c(b.cam.F)}</b> · Back cam saw: <b>${c(b.cam.B)}</b><br>
+ PLC seq: <b>${b.seqs.join(', ')||'not counted'}</b><br>Arrived at reject as: <b>${b.arrivedAs??'–'}</b><br>PLC decision: <b>${d?OUTCOME[d.outcome]:'pending'}</b><br>
+ <span class="note">${src}</span><br>State: <b>${b.state}</b></div>
+ ${b.state==='line'?'<button id="rmb" style="margin-top:6px">Remove from line by hand</button>':''}`;
+ const r=$('rmb');if(r)r.onclick=()=>sim.removeBottle(b.id);}
+
+function syncAll(){for(const f of syncers)f();}
+
+/* ================= 3D ================= */
+let renderer,scene,cam3,raycaster,ndc;const V3=(x,y,z)=>new THREE.Vector3(x,y,z);
+const BELT_Y=0.8,BOT_H=0.22;
+const objs={};const bottleMeshes=new Map();let beltTexMain,beltTexIn,beltOffMain=0,beltOffIn=0;
+const orbit={target:window.THREE?V3(1.0,0.8,0):null,theta:0,phi:1,r:6,anim:null};
+function initOrbitFrom(pos,tgt){orbit.target.set(...tgt);const d=V3(...pos).sub(orbit.target);orbit.r=d.length();orbit.theta=Math.atan2(d.x,d.z);orbit.phi=Math.acos(Math.min(1,Math.max(-1,d.y/orbit.r)));}
+function applyOrbit(){const{r,theta,phi,target}=orbit;cam3.position.set(target.x+r*Math.sin(phi)*Math.sin(theta),target.y+r*Math.cos(phi),target.z+r*Math.sin(phi)*Math.cos(theta));cam3.lookAt(target);}
+function flyTo(n){const[t,p]=views[n];const from={t:orbit.target.clone(),theta:orbit.theta,phi:orbit.phi,r:orbit.r};initOrbitFrom(p,t);const to={t:orbit.target.clone(),theta:orbit.theta,phi:orbit.phi,r:orbit.r};
+ let dth=to.theta-from.theta;if(dth>Math.PI)dth-=2*Math.PI;if(dth<-Math.PI)dth+=2*Math.PI;orbit.anim={from,to:{...to,theta:from.theta+dth},k:0};Object.assign(orbit,{theta:from.theta,phi:from.phi,r:from.r});orbit.target.copy(from.t);}
+function tickOrbit(dt){const a=orbit.anim;if(!a)return;a.k=Math.min(1,a.k+dt/700);const e=a.k<.5?2*a.k*a.k:1-Math.pow(-2*a.k+2,2)/2;
+ orbit.target.lerpVectors(a.from.t,a.to.t,e);orbit.theta=a.from.theta+(a.to.theta-a.from.theta)*e;orbit.phi=a.from.phi+(a.to.phi-a.from.phi)*e;orbit.r=a.from.r+(a.to.r-a.from.r)*e;if(a.k>=1)orbit.anim=null;}
+
+function canvasTex(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.anisotropy=4;return t;}
+function labelTex(kind,side){return canvasTex(128,160,(g,w,h)=>{
+ if(kind==='good'){g.fillStyle='#f4f6f8';g.fillRect(0,0,w,h);g.fillStyle='#1b5fb8';g.fillRect(0,0,w,34);g.fillStyle='#fff';g.font='bold 22px sans-serif';g.textAlign='center';g.fillText('SAE 5W-30',w/2,25);
+  g.fillStyle='#1b2530';g.font='bold 18px sans-serif';g.fillText(side==='F'?'MOTOR OIL':'DIRECTIONS',w/2,70);g.font='14px sans-serif';g.fillText('1 LITRE',w/2,95);for(let i=0;i<4;i++){g.fillStyle='#c9d2db';g.fillRect(14,110+i*11,w-28,5);} }
+ else if(kind==='fail'){g.fillStyle='#e9ecef';g.fillRect(0,0,w,h);g.fillStyle='#1b5fb8';g.fillRect(0,0,w,34);g.clearRect(70,0,58,70);g.fillStyle='#1b2530';g.font='bold 18px sans-serif';g.textAlign='center';g.fillText('MOT',40,70);
+  g.strokeStyle='#ff3b3b';g.lineWidth=10;g.beginPath();g.moveTo(18,18);g.lineTo(w-18,h-18);g.moveTo(w-18,18);g.lineTo(18,h-18);g.stroke();}
+ else {g.fillStyle='#ffd9b0';g.fillRect(0,0,w,h);g.fillStyle='#d1591a';g.fillRect(0,0,w,34);g.fillStyle='#fff';g.font='bold 20px sans-serif';g.textAlign='center';g.fillText('ATF DEX II',w/2,25);g.fillStyle='#4a2a12';g.font='bold 16px sans-serif';g.fillText('OTHER SKU',w/2,72);g.font='14px sans-serif';g.fillText('1 LITRE',w/2,95);}});}
+const TEX={};
+function makeBottle(b){const g=new THREE.Group();const body=new THREE.Mesh(geoBody,matBody);body.position.y=0.095;body.castShadow=true;g.add(body);
+ const sh=new THREE.Mesh(geoShoulder,matBody);sh.position.y=0.19+0.006;g.add(sh);const nk=new THREE.Mesh(geoNeck,matBody);nk.position.y=0.215;g.add(nk);const cap=new THREE.Mesh(geoCap,matCap);cap.position.y=0.235;g.add(cap);
+ const fl=new THREE.Mesh(geoLabel,new THREE.MeshStandardMaterial({map:TEX['F'+b.front],roughness:.6}));fl.position.set(0,0.095,0.0561);if(b.front==='fail')fl.rotation.z=0.18;g.add(fl);
+ const bl=new THREE.Mesh(geoLabel,new THREE.MeshStandardMaterial({map:TEX['B'+b.back],roughness:.6}));bl.position.set(0,0.095,-0.0561);bl.rotation.y=Math.PI;if(b.back==='fail')bl.rotation.z=-0.18;g.add(bl);
+ const hit=new THREE.Mesh(new THREE.BoxGeometry(0.1,0.26,0.13),new THREE.MeshBasicMaterial({visible:false}));hit.position.y=0.12;hit.userData.bid=b.id;g.add(hit);g.userData.hit=hit;
+ const tag=el('div',{class:'tag'});$('tags').append(tag);g.userData.tag=tag;scene.add(g);return g;}
+let geoBody,geoShoulder,geoNeck,geoCap,geoLabel,matBody,matCap;
+const stationLabels=[];
+function addLabel(html,pos){const d=el('div',{class:'slabel',html});$('tags').append(d);stationLabels.push({d,p:V3(...pos)});}
+function box(w,h,d,mat,x,y,z,parent){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);(parent||scene).add(m);m.castShadow=true;m.receiveShadow=true;return m;}
+function cyl(r,h,mat,x,y,z,rx,rz,parent){const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,20),mat);m.position.set(x,y,z);if(rx)m.rotation.x=rx;if(rz)m.rotation.z=rz;(parent||scene).add(m);return m;}
+
+function init3D(){
+ const view=$('view');renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(2,window.devicePixelRatio));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+ renderer.outputEncoding=THREE.sRGBEncoding;view.prepend(renderer.domElement);$('loading').remove();
+ scene=new THREE.Scene();scene.background=new THREE.Color(0x12171d);scene.fog=new THREE.Fog(0x12171d,9,22);
+ cam3=new THREE.PerspectiveCamera(45,1,0.05,60);
+ scene.add(new THREE.HemisphereLight(0xdfe8f2,0x2a2f36,0.75));const sun=new THREE.DirectionalLight(0xffffff,0.85);sun.position.set(2,6,4);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
+ Object.assign(sun.shadow.camera,{left:-4,right:5,top:3,bottom:-3,near:1,far:15});scene.add(sun);
+ const floor=new THREE.Mesh(new THREE.PlaneGeometry(30,30),new THREE.MeshStandardMaterial({color:0x1a2027,roughness:.95}));floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
+ const grid=new THREE.GridHelper(30,60,0x2a333d,0x202830);grid.position.y=0.001;scene.add(grid);
+ const steel=new THREE.MeshStandardMaterial({color:0x8a96a3,metalness:.6,roughness:.4}),dark=new THREE.MeshStandardMaterial({color:0x2b333c,metalness:.3,roughness:.6}),
+  blue=new THREE.MeshStandardMaterial({color:0x2a5d8f,metalness:.3,roughness:.5}),yellow=new THREE.MeshStandardMaterial({color:0xe0b020,roughness:.5});
+ objs.mats={steel,dark,blue,yellow};
+ const beltTex=()=>{const t=canvasTex(256,64,(g,w,h)=>{g.fillStyle='#23292f';g.fillRect(0,0,w,h);g.strokeStyle='#30373e';g.lineWidth=3;for(let x=0;x<w;x+=16){g.beginPath();g.moveTo(x,0);g.lineTo(x,h);g.stroke();}});t.wrapS=t.wrapT=THREE.RepeatWrapping;return t;};
+ // main belt
+ const mainLen=GEOM.beltEnd-GEOM.beltStart;beltTexMain=beltTex();beltTexMain.repeat.set(mainLen/0.5,1);
+ const mb=box(mainLen,0.02,0.36,new THREE.MeshStandardMaterial({map:beltTexMain,roughness:.9}),GEOM.beltStart+mainLen/2,BELT_Y-0.01,0);
+ box(mainLen,0.08,0.03,steel,GEOM.beltStart+mainLen/2,BELT_Y,0.195);box(mainLen,0.08,0.03,steel,GEOM.beltStart+mainLen/2,BELT_Y,-0.195);
+ for(let x=0.1;x<GEOM.beltEnd;x+=0.9){box(0.05,BELT_Y-0.03,0.05,dark,x,(BELT_Y-0.03)/2,0.17);box(0.05,BELT_Y-0.03,0.05,dark,x,(BELT_Y-0.03)/2,-0.17);}
+ // infeed
+ const inLen=-GEOM.infeedStart+0.0;beltTexIn=beltTex();beltTexIn.repeat.set(inLen/0.5,1);
+ box(inLen-0.02,0.02,0.3,new THREE.MeshStandardMaterial({map:beltTexIn,roughness:.9}),GEOM.infeedStart+inLen/2-0.01,BELT_Y-0.01,0);
+ box(inLen,0.08,0.03,blue,GEOM.infeedStart+inLen/2,BELT_Y,0.165);box(inLen,0.08,0.03,blue,GEOM.infeedStart+inLen/2,BELT_Y,-0.165);
+ for(const x of[GEOM.infeedStart+0.1,-0.15]){box(0.05,BELT_Y-0.03,0.05,dark,x,(BELT_Y-0.03)/2,0.14);box(0.05,BELT_Y-0.03,0.05,dark,x,(BELT_Y-0.03)/2,-0.14);}
+ objs.infeedMotor=box(0.16,0.14,0.14,new THREE.MeshStandardMaterial({color:0x2a5d8f}),-0.25,BELT_Y-0.12,0.28);objs.infeedLed=cyl(0.012,0.01,new THREE.MeshStandardMaterial({color:0x111,emissive:0x2fe06a,emissiveIntensity:0}),-0.25,BELT_Y-0.04,0.28);
+ objs.mainMotor=box(0.18,0.16,0.16,new THREE.MeshStandardMaterial({color:0x3a4550}),GEOM.beltEnd-0.2,BELT_Y-0.13,0.3);objs.mainLed=cyl(0.012,0.01,new THREE.MeshStandardMaterial({color:0x111,emissive:0x2fe06a,emissiveIntensity:0}),GEOM.beltEnd-0.2,BELT_Y-0.045,0.3);
+ // outfeed table
+ box(0.6,0.04,0.6,dark,GEOM.beltEnd+0.35,BELT_Y-0.12,0);box(0.6,0.12,0.02,steel,GEOM.beltEnd+0.35,BELT_Y-0.06,0.3);box(0.6,0.12,0.02,steel,GEOM.beltEnd+0.35,BELT_Y-0.06,-0.3);
+ // sensor beams
+ const mkBeam=(x,col)=>{const em=new THREE.MeshStandardMaterial({color:0x223,emissive:col,emissiveIntensity:.2,transparent:true,opacity:.75});
+  box(0.03,0.16,0.03,dark,x,BELT_Y+0.08,0.25);box(0.03,0.16,0.03,dark,x,BELT_Y+0.08,-0.25);const beam=cyl(0.004,0.5,em,x,BELT_Y+0.06,0,Math.PI/2);
+  const head1=box(0.05,0.04,0.04,yellow,x,BELT_Y+0.07,0.24),head2=box(0.05,0.04,0.04,yellow,x,BELT_Y+0.07,-0.24);return beam;};
+ objs.psBeam=mkBeam(GEOM.psX,0xff2a2a);objs.ctBeam=mkBeam(GEOM.camX-0.0,0x2aa8ff);objs.rsBeam=mkBeam(GEOM.rsX,0xff2a2a);
+ // camera station arch
+ box(0.04,0.9,0.04,steel,GEOM.camX+0.1,0.45+0.5,0.62);box(0.04,0.9,0.04,steel,GEOM.camX+0.1,0.45+0.5,-0.62);
+ const mkCam=(z,rot)=>{const g=new THREE.Group();g.position.set(GEOM.camX,BELT_Y+0.1,z);g.rotation.y=rot;scene.add(g);
+  box(0.09,0.09,0.14,new THREE.MeshStandardMaterial({color:0x1b1f24,metalness:.4,roughness:.4}),0,0,0,g);
+  const lens=cyl(0.03,0.04,new THREE.MeshStandardMaterial({color:0x0b0d10,metalness:.8,roughness:.2}),0,0,-0.09,Math.PI/2,0,g);
+  const ring=new THREE.Mesh(new THREE.TorusGeometry(0.042,0.008,8,24),new THREE.MeshStandardMaterial({color:0x334,emissive:0x8fd0ff,emissiveIntensity:0}));ring.position.z=-0.105;g.add(ring);
+  const led=cyl(0.008,0.01,new THREE.MeshStandardMaterial({color:0x222,emissive:0x2fe06a,emissiveIntensity:1}),0.03,0.05,0.04,0,0,g);
+  box(0.03,0.06,0.03,steel,0,-0.075,0.04,g);return {g,ring,led};};
+ objs.camF=mkCam(0.48,0);objs.camB=mkCam(-0.48,Math.PI);
+ objs.camFcone=new THREE.Mesh(new THREE.ConeGeometry(0.11,0.34,24,1,true),new THREE.MeshBasicMaterial({color:0x8fd0ff,transparent:true,opacity:0,side:THREE.DoubleSide,depthWrite:false}));
+ objs.camFcone.rotation.x=-Math.PI/2;objs.camFcone.position.set(GEOM.camX,BELT_Y+0.1,0.24);scene.add(objs.camFcone);
+ objs.camBcone=objs.camFcone.clone();objs.camBcone.material=objs.camFcone.material.clone();objs.camBcone.rotation.x=Math.PI/2;objs.camBcone.position.z=-0.24;scene.add(objs.camBcone);
+ // pusher (on -z side, pushes toward +z)
+ const px=(GEOM.pushX0+GEOM.pushX1)/2;
+ box(0.08,0.08,0.3,new THREE.MeshStandardMaterial({color:0xb8c2cc,metalness:.6,roughness:.3}),px,BELT_Y+0.09,-0.43);
+ objs.rod=cyl(0.012,0.3,steel,px,BELT_Y+0.09,-0.3,Math.PI/2);
+ objs.paddle=box(GEOM.pushX1-GEOM.pushX0,0.12,0.02,new THREE.MeshStandardMaterial({color:0xe0b020}),px,BELT_Y+0.09,-0.22);
+ objs.valve=box(0.06,0.05,0.05,new THREE.MeshStandardMaterial({color:0x333,emissive:0xff9a00,emissiveIntensity:0}),px+0.07,BELT_Y+0.15,-0.5);
+ // chute + reject bin (+z side)
+ const chute=box(0.26,0.01,0.3,steel,px,BELT_Y-0.07,0.33);chute.rotation.x=0.45;
+ const binMat=new THREE.MeshStandardMaterial({color:0xb0302c,roughness:.7});const bz=GEOM.binZ+0.06,bw=0.42,bh=0.5;
+ box(bw,0.02,0.4,binMat,px,0.01+0.3,bz);box(bw,bh,0.02,binMat,px,0.3+bh/2,bz+0.2);box(bw,bh,0.02,binMat,px,0.3+bh/2,bz-0.2);box(0.02,bh,0.4,binMat,px-bw/2,0.3+bh/2,bz);box(0.02,bh,0.4,binMat,px+bw/2,0.3+bh/2,bz);
+ box(0.36,0.3,0.36,dark,px,0.15,bz);
+ // control cabinet with stack light
+ const cx=2.95,cz=-1.0;box(0.6,1.5,0.35,new THREE.MeshStandardMaterial({color:0xc8ccd0,metalness:.2,roughness:.6}),cx,0.75,cz);
+ const plcFace=box(0.4,0.22,0.01,new THREE.MeshStandardMaterial({map:canvasTex(256,140,(g,w,h)=>{g.fillStyle='#2d3640';g.fillRect(0,0,w,h);g.fillStyle='#d8e0e8';g.font='bold 26px sans-serif';g.fillText('FESTO CECC-D',14,40);g.font='18px monospace';g.fillStyle='#8fd0ff';g.fillText('192.168.1.166:502',14,76);g.fillStyle='#2fe06a';g.fillText('● RUN',14,112);})}),cx,1.2,cz+0.181);
+ objs.estop=cyl(0.045,0.04,new THREE.MeshStandardMaterial({color:0xd01818}),cx-0.15,0.95,cz+0.2,Math.PI/2);box(0.12,0.12,0.02,yellow,cx-0.15,0.95,cz+0.18);objs.estop.userData.act='estop';
+ objs.resetBtn=cyl(0.03,0.03,new THREE.MeshStandardMaterial({color:0x2a6fd0,emissive:0x2a6fd0,emissiveIntensity:0}),cx+0.0,0.95,cz+0.19,Math.PI/2);objs.resetBtn.userData.act='reset';
+ objs.manBtn=cyl(0.03,0.03,new THREE.MeshStandardMaterial({color:0xe0b020,emissive:0xe0b020,emissiveIntensity:0}),cx+0.15,0.95,cz+0.19,Math.PI/2);objs.manBtn.userData.act='manual';
+ cyl(0.02,0.25,steel,cx+0.2,1.62,cz);
+ const lamp=(col,y)=>cyl(0.055,0.1,new THREE.MeshStandardMaterial({color:col,emissive:col,emissiveIntensity:0,transparent:true,opacity:.85}),cx+0.2,y,cz);
+ objs.lampG=lamp(0x2fe06a,1.8);objs.lampA=lamp(0xffb020,1.91);objs.lampR=lamp(0xff3b3b,2.02);cyl(0.06,0.02,dark,cx+0.2,2.08,cz);
+ objs.lampLight=new THREE.PointLight(0xffffff,0,2.5);objs.lampLight.position.set(cx+0.2,1.95,cz+0.2);scene.add(objs.lampLight);
+ // air supply
+ objs.air=box(0.14,0.2,0.1,new THREE.MeshStandardMaterial({color:0x3d6fb0,emissive:0,emissiveIntensity:0}),px+0.25,BELT_Y+0.05,-0.62);
+ // PC desk
+ box(0.8,0.04,0.5,dark,1.3,0.75,-1.35);box(0.04,0.75,0.04,dark,0.95,0.375,-1.15);box(0.04,0.75,0.04,dark,1.65,0.375,-1.15);box(0.04,0.75,0.04,dark,0.95,0.375,-1.55);box(0.04,0.75,0.04,dark,1.65,0.375,-1.55);
+ objs.monitor=box(0.5,0.32,0.03,new THREE.MeshStandardMaterial({color:0x111,emissive:0x2a5d8f,emissiveIntensity:.6}),1.3,1.0,-1.4);box(0.04,0.15,0.04,dark,1.3,0.83,-1.42);
+ // filler source
+ box(0.4,0.9,0.5,new THREE.MeshStandardMaterial({color:0x5a6672,metalness:.3}),GEOM.infeedStart-0.25,0.45+0.35,0);
+ // bottle assets
+ geoBody=new THREE.BoxGeometry(0.085,0.19,0.11);geoShoulder=new THREE.CylinderGeometry(0.025,0.05,0.035,16);geoNeck=new THREE.CylinderGeometry(0.018,0.018,0.03,12);geoCap=new THREE.CylinderGeometry(0.022,0.022,0.03,16);geoLabel=new THREE.PlaneGeometry(0.07,0.13);
+ matBody=new THREE.MeshStandardMaterial({color:0x2c4f3e,roughness:.45,metalness:.05});matCap=new THREE.MeshStandardMaterial({color:0xc9a227,roughness:.4});
+ for(const s of['F','B'])for(const k of['good','fail','cross'])TEX[s+k]=labelTex(k,s);
+ // labels
+ addLabel('Infeed <b>OUT0</b>',[-0.9,BELT_Y+0.45,0]);addLabel('Product sensor <b>X2.4</b>',[GEOM.psX,BELT_Y+0.32,0.25]);
+ addLabel('Front camera <b>.205</b>',[GEOM.camX,BELT_Y+0.3,0.55]);addLabel('Back camera <b>.206</b>',[GEOM.camX,BELT_Y+0.3,-0.55]);
+ addLabel('Reject sensor <b>X3.0</b> + pusher <b>OUT2</b>',[GEOM.rsX,BELT_Y+0.38,-0.3]);addLabel('Reject bin',[px,0.95,GEOM.binZ+0.1]);
+ addLabel('Conveyor <b>OUT6</b>',[GEOM.beltEnd-0.3,BELT_Y+0.25,0.35]);addLabel('To packing',[GEOM.beltEnd+0.35,BELT_Y+0.15,0]);
+ addLabel('PLC cabinet · stack light <b>OUT3–5</b>',[2.95,2.3,-1.0]);addLabel('E-stop / Reset / Manual',[2.95,0.72,-0.75]);addLabel('Inspection PC',[1.3,1.3,-1.4]);addLabel('Filler',[GEOM.infeedStart-0.25,1.4,0]);
+ raycaster=new THREE.Raycaster();ndc=new THREE.Vector2();
+ initOrbitFrom(views.Overview[1],views.Overview[0]);
+ bindControls();resize();window.addEventListener('resize',resize);
+}
+function resize(){const v=$('view');const w=v.clientWidth,h=v.clientHeight;renderer.setSize(w,h,false);cam3.aspect=w/Math.max(1,h);cam3.updateProjectionMatrix();}
+
+function bindControls(){const c=renderer.domElement;let drag=null,moved=0;const pts=new Map();
+ c.addEventListener('contextmenu',e=>e.preventDefault());
+ c.addEventListener('pointerdown',e=>{c.setPointerCapture(e.pointerId);pts.set(e.pointerId,{x:e.clientX,y:e.clientY});drag={x:e.clientX,y:e.clientY,pan:e.button===2||e.shiftKey};moved=0;orbit.anim=null;c.style.cursor='grabbing';
+  const hit=pick(e);if(hit&&hit.userData.act==='manual'){sim.phys.manualReject=true;drag.manual=true;}});
+ c.addEventListener('pointermove',e=>{if(!drag)return;const p=pts.get(e.pointerId);if(pts.size===2){const arr=[...pts.values()];const d0=Math.hypot(arr[0].x-arr[1].x,arr[0].y-arr[1].y);pts.set(e.pointerId,{x:e.clientX,y:e.clientY});const a2=[...pts.values()];const d1=Math.hypot(a2[0].x-a2[1].x,a2[0].y-a2[1].y);orbit.r=Math.min(15,Math.max(0.6,orbit.r*d0/Math.max(1,d1)));moved+=10;return;}
+  const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.x=e.clientX;drag.y=e.clientY;if(p)pts.set(e.pointerId,{x:e.clientX,y:e.clientY});moved+=Math.abs(dx)+Math.abs(dy);
+  if(drag.pan){const s=orbit.r*0.0016;const right=V3().setFromMatrixColumn(cam3.matrix,0),up=V3().setFromMatrixColumn(cam3.matrix,1);orbit.target.addScaledVector(right,-dx*s).addScaledVector(up,dy*s);}
+  else{orbit.theta-=dx*0.006;orbit.phi=Math.min(1.52,Math.max(0.08,orbit.phi-dy*0.006));}});
+ const end=e=>{pts.delete(e.pointerId);if(!drag)return;if(drag.manual)sim.phys.manualReject=false;if(moved<6&&!drag.manual)click(e);if(pts.size===0)drag=null;c.style.cursor='grab';};
+ c.addEventListener('pointerup',end);c.addEventListener('pointercancel',end);
+ c.addEventListener('wheel',e=>{e.preventDefault();orbit.r=Math.min(15,Math.max(0.6,orbit.r*Math.exp(e.deltaY*0.0012)));orbit.anim=null;},{passive:false});}
+function pick(e){const r=renderer.domElement.getBoundingClientRect();ndc.set(((e.clientX-r.left)/r.width)*2-1,-((e.clientY-r.top)/r.height)*2+1);raycaster.setFromCamera(ndc,cam3);
+ const targets=[objs.estop,objs.resetBtn,objs.manBtn];for(const m of bottleMeshes.values())targets.push(m.userData.hit);const hits=raycaster.intersectObjects(targets,false);return hits.length?hits[0].object:null;}
+function click(e){const o=pick(e);if(!o){selected=null;return;}if(o.userData.act==='estop')sim.setEstop(!sim.phys.estopPressed);else if(o.userData.act==='reset')sim.pressReset(300);else if(o.userData.bid)selected=o.userData.bid;}
+
+function resetVisuals(){for(const[id,m]of bottleMeshes){scene.remove(m);m.userData.tag.remove();}bottleMeshes.clear();}
+const tmpV=window.THREE?new THREE.Vector3():null;
+function project(p){tmpV.copy(p).project(cam3);const v=$('view');return{x:(tmpV.x+1)/2*v.clientWidth,y:(1-tmpV.y)/2*v.clientHeight,vis:tmpV.z<1&&tmpV.z>-1};}
+function render3D(simDt){
+ const io=sim.g.io;
+ // belts
+ if(io.DO_LineRunEnable)beltOffMain-=simDt*sim.p.beltSpeed/1000/0.5;if(io.DO_InfeedRun)beltOffIn-=simDt*sim.p.beltSpeed/1000/0.5;
+ beltTexMain.offset.x=beltOffMain%1;beltTexIn.offset.x=beltOffIn%1;
+ objs.infeedLed.material.emissiveIntensity=io.DO_InfeedRun?2:0.05;objs.mainLed.material.emissiveIntensity=io.DO_LineRunEnable?2:0.05;
+ objs.psBeam.material.emissiveIntensity=sim.ps?1.4:0.15;objs.rsBeam.material.emissiveIntensity=sim.rs?1.4:0.15;objs.ctBeam.material.emissiveIntensity=sim.camTrigPrev?1.4:0.15;
+ for(const[k,o,cone]of[['F',objs.camF,objs.camFcone],['B',objs.camB,objs.camBcone]]){const c=sim.cams[k];const f=Math.max(0,1-(sim.t-c.flashT)/90);o.ring.material.emissiveIntensity=f*3;cone.material.opacity=f*0.25;
+  o.led.material.emissive.setHex(!c.running?0xff3b3b:c.queue.length?0xffb020:0x2fe06a);}
+ const ext=sim.pusher;objs.paddle.position.z=-0.22+ext*0.3;objs.rod.position.z=-0.3+ext*0.15;objs.rod.scale.y=1+ext*1.0;
+ objs.valve.material.emissiveIntensity=io.DO_RejectSolenoid?1.5:0;objs.air.material.emissive.setHex(sim.phys.airOK?0:0xff2020);objs.air.material.emissiveIntensity=sim.phys.airOK?0:(Math.sin(performance.now()/150)>0?1:0.2);
+ objs.lampR.material.emissiveIntensity=io.DO_StackLight_Red?2.2:0.03;objs.lampA.material.emissiveIntensity=io.DO_StackLight_Amber?2.2:0.03;objs.lampG.material.emissiveIntensity=io.DO_StackLight_Green?2.2:0.03;
+ objs.lampLight.color.setHex(io.DO_StackLight_Red?0xff3b3b:io.DO_StackLight_Amber?0xffb020:0x2fe06a);objs.lampLight.intensity=(io.DO_StackLight_Red||io.DO_StackLight_Amber||io.DO_StackLight_Green)?1.2:0;
+ objs.estop.position.z=sim.phys.estopPressed?-1.0+0.185:-1.0+0.2;objs.resetBtn.material.emissiveIntensity=io.DI_ResetLineStop?1.5:0;objs.manBtn.material.emissiveIntensity=io.DI_ManualRejectTest?1.5:0;
+ objs.monitor.material.emissiveIntensity=sim.pc.online?0.6:0.02;
+ // bottles
+ const alive=new Set();
+ for(const b of sim.bottles){const old=b.state==='exited'||b.state==='binned'||b.state==='removed';if(b.state==='removed')continue;if(old&&sim.t-b.endT>3500)continue;
+  alive.add(b.id);let m=bottleMeshes.get(b.id);if(!m){m=makeBottle(b);bottleMeshes.set(b.id,m);}
+  let x=b.x,y=BELT_Y,z=b.z,rotx=0;
+  if(b.state==='diverting'||b.state==='binned'){const k=Math.min(2,(Math.min(sim.t,b.endT||sim.t)-b.divT)/220);z=Math.min(1,k)*GEOM.binZ;y=BELT_Y+(k>1?-(k-1)*0.42:0);rotx=-Math.min(1,k)*0.5;
+   const jitter=((b.id*37)%7-3)*0.025;x=(GEOM.pushX0+GEOM.pushX1)/2+jitter;}
+  if(b.state==='exited'){const k=Math.min(1,(sim.t-b.endT)/300);x=GEOM.beltEnd+0.05+k*0.25+((b.id*13)%5)*0.04;y=BELT_Y-0.1*k;z=(((b.id*29)%9)-4)*0.055;}
+  m.position.set(x,y,z);m.rotation.x=rotx;
+  const tag=m.userData.tag;const d=b.decision;const cls=d?{1:'pass',2:'fail',3:'timeout',4:'cross'}[d.outcome]:'';
+  if(labelsOn&&b.state==='line'||(labelsOn&&b.id===selected)){const p=project(V3(x,y+0.3,z));tag.style.display=p.vis?'block':'none';tag.style.left=p.x+'px';tag.style.top=p.y+'px';
+   const txt=`#${b.id}${b.seqs.length?' · s'+b.seqs.join(','):''}${d?' · '+OUTCOME[d.outcome]:''}`;if(tag._t!==txt){tag.textContent=txt;tag._t=txt;}tag.className='tag '+cls+(b.id===selected?' sel':'');}
+  else tag.style.display='none';}
+ for(const[id,m]of bottleMeshes)if(!alive.has(id)){scene.remove(m);m.userData.tag.remove();bottleMeshes.delete(id);}
+ for(const s of stationLabels){const p=project(s.p);s.d.style.display=labelsOn&&p.vis?'block':'none';s.d.style.left=p.x+'px';s.d.style.top=p.y+'px';}
+ const ban=$('banner');const io2=sim.g.io;
+ if(!io2.DI_EmergencyStop_OK){ban.style.display='block';ban.style.background='#7a1c1c';ban.textContent='E-STOP — conveyor and infeed stopped';}
+ else if(sim.prg.fbLineStop.stopLatched){ban.style.display='block';ban.style.background='#5a1c5a';ban.textContent='CROSS-PACK LINE STOP — Line Reset (PC) or RESET X2.6 required';}
+ else if(!io2.DI_AirPressureOK&&sim.prg.airBypassActive){ban.style.display='block';ban.style.background='#8a5a00';ban.textContent='AIR BYPASS ON (admin) — line running without air, pusher cannot fire: remove failed bottles by hand';}
+ else if(!io2.DI_AirPressureOK){ban.style.display='block';ban.style.background='#6a4a10';ban.textContent='AIR PRESSURE LOW — infeed and conveyor stopped until air returns';}
+ else if(sim.pc.online&&sim.pc.plcAlarms){ban.style.display='block';ban.style.background=sim.pc.plcAlarms&1?'#7a1c1c':'#6a4a10';
+  ban.textContent='PLC ALARM (PC app) — '+[sim.pc.plcAlarms&1?'reject escaped: pull the pack from packing':'',sim.pc.plcAlarms&2?'camera result lost':'',sim.pc.plcAlarms&8?'untracked pack at reject eye':''].filter(Boolean).join(' · ')+' — clears on Line Reset / RESET';}
+ else ban.style.display='none';
+ applyOrbit();renderer.render(scene,cam3);
+}
+
+/* ================= LOOP ================= */
+function startFreePlay(){sim.reset();sim.scenario=null;sim.L('Free play: random mix. Infeed Start is pressed automatically 3 s after the PC link comes up.');selected=null;resetVisuals();
+ sim._autoStart=true;running=true;scenSel&&(scenSel.value='');syncAll();}
+let last=performance.now(),acc=0,uiT=0;
+function frame(now){const dtReal=Math.min(100,now-last);last=now;tickOrbit(dtReal);let simDt=0;
+ if(running){acc+=dtReal*speed;let n=Math.floor(acc);acc-=n;n=Math.min(n,400);simDt=n;for(let i=0;i<n;i++){sim.step1();if(sim._autoStart&&sim.t===3000){sim._autoStart=false;sim.startInfeed();}}}
+ render3D(simDt);uiT+=dtReal;if(uiT>100){uiT=0;syncAll();updRight();updLog();updInspector();}
+ requestAnimationFrame(frame);}
+function boot(){if(!window.THREE){$('loading').textContent='Could not load the 3D engine (three.js from cdnjs). The PLC simulation still runs — panels update below.';
+  startFreePlay();setInterval(()=>{if(running)sim.advance(Math.round(100*speed));if(sim._autoStart&&sim.t>=3000){sim._autoStart=false;sim.startInfeed();}syncAll();updRight();updLog();updInspector();},100);return;}
+ init3D();startFreePlay();requestAnimationFrame(frame);}
+boot();
+})();
+</script>
+</body>
+</html>

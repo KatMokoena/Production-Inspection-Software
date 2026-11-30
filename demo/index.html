@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Production Inspection — 10-pack counting demo</title>
+  <title>Production Inspection — line demo</title>
   <style>
     :root {
       --bg: #0f1218;
@@ -43,6 +43,7 @@
     button.warning { background: #92400e; border-color: var(--amber); }
     button.scenario { background: #1e3a5f; border-color: #38bdf8; }
     button.auto-on { outline: 2px solid #fff; outline-offset: 1px; }
+    button:disabled { opacity: 0.4; cursor: default; }
     label.ctrl { font-size: 11px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
     label.ctrl input[type="range"] { width: 100px; }
     label.ctrl input[type="number"] { width: 64px; background: var(--panel2); border: 1px solid var(--border); color: #fff; padding: 4px 6px; border-radius: 3px; }
@@ -95,7 +96,7 @@
 <body>
   <div class="app">
     <header>
-      <h1>Production Inspection<span class="sub" id="demoStatus">Counting demo — 10 packs</span></h1>
+      <h1>Production Inspection<span class="sub" id="demoStatus">Line demo — 10 packs</span></h1>
       <div class="stack-light" id="headerStack">
         <span>Stack</span>
         <div class="lamp" id="lampRed"></div>
@@ -128,6 +129,10 @@
           <button id="btnReset">Reset stop</button>
           <button id="btnManualReject">Manual reject</button>
           <span class="sep"></span>
+          <button id="btnAir">Lose air</button>
+          <button class="warning" id="btnBypass" disabled>Air bypass</button>
+          <button id="btnClear">Clear PLC queue</button>
+          <span class="sep"></span>
           <label class="ctrl">Timeout ms <input type="number" id="timeoutMs" min="200" max="5000" step="100" value="1000" /></label>
           <label class="ctrl">Speed <input type="range" id="speedRange" min="0.5" max="3" step="0.1" value="1.2" /></label>
         </div>
@@ -149,7 +154,7 @@
         <section>
           <h2>How results appear</h2>
           <div class="sensor-list">
-            Pack stays grey until cameras publish Overall (0/1/2). Fail / cross / timeout only after inspection (or timeout ms).
+            Pack stays grey until both cameras report. A fail is queued, then pushed only after the reject sensor, once the belt has run the output delay. A missing result is a fail. Cross-pack stops the line when the pusher fires.
           </div>
         </section>
         <section>
@@ -157,7 +162,8 @@
           <div class="sensor-list">
             <div><strong>1. Product</strong> — IN0 · sequence</div>
             <div><strong>2. Camera TRIG</strong> — both cams snap</div>
-            <div><strong>3. Reject</strong> — IN4 · FIFO → OUT2</div>
+            <div><strong>3. Reject sensor</strong> — IN4 · confirms the pack</div>
+            <div><strong>4. Pusher</strong> — OUT2 · after the output delay</div>
           </div>
         </section>
         <section>
@@ -200,10 +206,10 @@
         <span style="font-size:11px;color:var(--muted)" id="runLabel">STOPPED</span>
       </div>
       <div style="font-size:11px;color:var(--muted)" id="timingHint">
-        Solenoid pulse 250 ms at reject sensor · camera timeout from settings
+        Pusher is downstream of the reject sensor · pulse 250 ms · camera timeout from settings
       </div>
     </div>
-    <footer class="note">Front and back results are paired per pack. A fail is queued and rejected only when that pack reaches the reject station. This run feeds 10 packs: 8 good, 2 fail.</footer>
+    <footer class="note">Front and back are paired per pack. A fail is pushed only after that pack passes the reject sensor and the belt runs the output delay. Without air the line stops, unless an admin turns on air bypass — then failed packs are removed by hand. This run feeds 10 packs: 8 good, 2 fail.</footer>
   </div>
 
   <script>
@@ -214,7 +220,8 @@
         product: 0.09,
         cameraTrigger: 0.34,
         decide: 0.50,
-        rejectSensor: 0.72,
+        rejectSensor: 0.68,
+        pusher: 0.82,
         exit: 0.96,
       };
 
@@ -247,6 +254,8 @@
         pendingSlots: 0,
         lineStop: false,
         estopOk: true,
+        airOk: true,
+        airBypass: false,
         manualReject: false,
         solenoidUntil: 0,
         productPulseUntil: 0,
@@ -269,6 +278,7 @@
         ["Camera TRIG", "cameraTrigger"],
         ["Reject IN4", "rejectSensor"],
         ["E-stop OK", "estopOk"],
+        ["Air OK", "airOk"],
         ["Manual IN3", "manualReject"],
         ["Solenoid OUT2", "solenoid"],
         ["Line run OUT6", "lineRun"],
@@ -343,8 +353,7 @@
         if (slot.codeF === OVERALL.CROSS || slot.codeB === OVERALL.CROSS) {
           outcome = OUTCOME.CROSS;
           enqueue = true;
-          state.lineStop = true;
-          log(`Seq ${slot.seq}: CROSS-PACK (Front=${overallLabel(slot.codeF)}, Back=${overallLabel(slot.codeB)}) — line stop`);
+          log(`Seq ${slot.seq}: CROSS-PACK (Front=${overallLabel(slot.codeF)}, Back=${overallLabel(slot.codeB)}) — queued, line stops when the pusher fires`);
         } else if (reason === "timeout" || slot.codeF === OVERALL.MISSING || slot.codeB === OVERALL.MISSING) {
           outcome = OUTCOME.TIMEOUT;
           enqueue = true;
@@ -398,10 +407,14 @@
           backOverall: null,
           partialPublished: false,
           outcome: null,
+          stopOnPush: false,
           rejected: false,
           divertProgress: 0,
           inBin: false,
           rejectChecked: false,
+          armed: false,
+          untracked: false,
+          pusherPassed: false,
         });
         state.stats.total++;
       }
@@ -424,6 +437,8 @@
       function beginDemo() {
         state.running = true;
         state.estopOk = true;
+        state.airOk = true;
+        state.airBypass = false;
         state.lineStop = false;
         state.manualReject = false;
         state.speed = 1.8;
@@ -637,19 +652,29 @@
         });
       }
 
-      function drawRejectStation(sx, beltY, beltH) {
+      function drawRejectStation(sensorX, pusherX, beltY, beltH) {
         const now = performance.now();
         const cylinderActive = state.manualReject || now < state.solenoidUntil;
+        const deadAir = !state.airOk && state.airBypass;
 
-        drawBannerSensor(sx, beltY, beltH, {
+        drawBannerSensor(sensorX, beltY, beltH, {
           title: "Reject sensor",
-          io: "IN4 · FIFO",
+          io: "IN4 · confirm",
           activeUntil: state.rejectPulseUntil,
           labelSide: "left",
         });
 
+        ctx.strokeStyle = "rgba(245,158,11,0.7)";
+        ctx.setLineDash([4, 3]);
+        ctx.beginPath();
+        ctx.moveTo(sensorX, beltY - 28);
+        ctx.lineTo(pusherX, beltY - 28);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        labelText("output delay", (sensorX + pusherX) / 2, beltY - 40, 9);
+
         // Pneumatic cylinder ABOVE belt, rod pushes DOWN into pack path
-        const cx = sx + 48;
+        const cx = pusherX - 20;
         const cylY = beltY - 62;
         const cylW = 56;
         const cylH = 20;
@@ -688,10 +713,16 @@
         ctx.fillRect(rodX - 16, rodEnd - 2, 32, 7);
         ctx.strokeRect(rodX - 16, rodEnd - 2, 32, 7);
 
-        labelText("Pneumatic push", cx + cylW / 2, cylY - 10, 10);
-        labelText(cylinderActive ? "OUT2 FIRED" : "OUT2 · " + REJECT_PULSE_MS + " ms", cx + cylW / 2, cylY + cylH + 12, 9);
+        labelText(deadAir ? "Pusher dead" : "Pneumatic push", cx + cylW / 2, cylY - 36, 10);
+        labelText(
+          deadAir ? "NO AIR" : cylinderActive ? "OUT2 FIRED" : "OUT2 · " + REJECT_PULSE_MS + " ms",
+          cx + cylW + 8,
+          cylY + cylH / 2,
+          9,
+          "left"
+        );
 
-        drawRejectBin(sx, beltY, beltH);
+        drawRejectBin(pusherX, beltY, beltH);
       }
 
       function drawLine(w, h) {
@@ -726,7 +757,7 @@
         labelText("PLC pairing", dx, beltY - 18, 10);
         labelText("after Overall 0/1/2", dx, beltY - 6, 9);
 
-        drawRejectStation(Z.rejectSensor * w, beltY, beltH);
+        drawRejectStation(Z.rejectSensor * w, Z.pusher * w, beltY, beltH);
 
         if (state.rejectQueue.length > 0) {
           const qx = Math.min(w - 115, Z.rejectSensor * w + 140);
@@ -808,6 +839,7 @@
         if (slot.hasF && slot.hasB) {
           p.revealed = true;
           p.outcome = decideSlot(slot);
+          p.stopOnPush = p.outcome === OUTCOME.CROSS;
           return;
         }
 
@@ -832,10 +864,47 @@
         }
         p.revealed = true;
         p.outcome = decideSlot(slot, "timeout");
+        p.stopOnPush = p.outcome === OUTCOME.CROSS;
+      }
+
+      function lineMoving() {
+        const airHold = !state.airOk && !state.airBypass;
+        return state.running && state.estopOk && !state.lineStop && !airHold;
+      }
+
+      function firePusher(p) {
+        if (!state.airOk && state.airBypass) {
+          log(`Pusher: seq ${p.sequence} — no air, bypass on. Remove this pack by hand`);
+          if (p.stopOnPush) {
+            state.lineStop = true;
+            log(`Cross-pack seq ${p.sequence} is still on the belt — line stop`);
+          }
+          return;
+        }
+        p.rejected = true;
+        p.divertProgress = 0;
+        pulse("solenoid", REJECT_PULSE_MS);
+        log(`Pusher: seq ${p.sequence}${p.untracked && !p.stopOnPush ? " (fail-safe after clear)" : ""} — solenoid ${REJECT_PULSE_MS} ms`);
+        if (p.stopOnPush) {
+          state.lineStop = true;
+          log(`Cross-pack seq ${p.sequence} is off the belt — line stop`);
+        }
+      }
+
+      function clearPlcQueue() {
+        const waiting = state.rejectQueue.length;
+        const leftOnBelt = state.packs.filter(
+          (p) => !p.inBin && !p.rejected && p.triggered && !p.rejectChecked && p.x < Z.rejectSensor
+        );
+        state.rejectQueue = [];
+        state.slots.forEach((slot) => { slot.decided = true; });
+        refreshPending();
+        leftOnBelt.forEach((p) => { p.untracked = true; });
+        log(`Clear PLC queue — ${waiting} waiting reject${waiting === 1 ? "" : "s"} removed. ${leftOnBelt.length} pack${leftOnBelt.length === 1 ? "" : "s"} still on the belt will be pushed off.`);
       }
 
       function updatePacks(dt) {
-        const run = state.running && state.estopOk && !state.lineStop;
+        const run = lineMoving();
         const now = performance.now();
 
         state.packs.forEach((p) => {
@@ -891,24 +960,31 @@
             pulse("reject", SENSOR_PULSE_MS);
 
             // PLC ForceClose: still-undecided at reject station → timeout fail + enqueue
-            if (!p.revealed) {
+            if (!p.revealed && !p.untracked) {
               const slot = state.slots.find((s) => s.seq === p.sequence && !s.decided);
               if (slot) {
-                log(`Reject IN4: seq ${p.sequence} still undecided (missing camera) → ForceClose TIMEOUT + reject`);
+                log(`Reject sensor: seq ${p.sequence} still undecided (missing camera) → timeout fail + queue`);
                 p.revealed = true;
                 p.outcome = decideSlot(slot, "timeout");
+                p.stopOnPush = false;
               }
             }
 
             if (state.rejectQueue.length > 0 && state.rejectQueue[0] === p.sequence) {
               state.rejectQueue.shift();
-              p.rejected = true;
-              p.divertProgress = 0;
-              pulse("solenoid", REJECT_PULSE_MS);
-              log(`Reject IN4: seq ${p.sequence} — solenoid ${REJECT_PULSE_MS} ms → push to bin`);
+              p.armed = true;
+              log(`Reject sensor: seq ${p.sequence} confirmed — pusher waits for the output delay`);
+            } else if (p.untracked) {
+              p.armed = true;
+              log(`Reject sensor: seq ${p.sequence} was forgotten by Clear PLC queue — fail-safe push`);
             } else {
-              log(`Reject IN4: seq ${p.sequence} passes (not queued)`);
+              log(`Reject sensor: seq ${p.sequence} passes (not queued)`);
             }
+          }
+
+          if (p.armed && !p.pusherPassed && p.x >= Z.pusher) {
+            p.pusherPassed = true;
+            firePusher(p);
           }
 
           if (p.x > Z.exit && !p.rejected) p.remove = true;
@@ -926,8 +1002,13 @@
         document.getElementById("statSequence").textContent = state.sequence;
         document.getElementById("statQueue").textContent = state.rejectQueue.length;
         document.getElementById("statPending").textContent = state.pendingSlots;
+        const airNote = state.airBypass
+          ? " · AIR BYPASS — remove fails by hand"
+          : !state.airOk
+            ? " · AIR LOST — line held"
+            : "";
         document.getElementById("timingHint").textContent =
-          `Solenoid ${REJECT_PULSE_MS} ms at reject sensor · camera timeout ${state.timeoutMs} ms`;
+          `Pusher ${REJECT_PULSE_MS} ms after the reject sensor · camera timeout ${state.timeoutMs} ms${airNote}`;
 
         const now = performance.now();
         const io = {
@@ -935,11 +1016,12 @@
           cameraTrigger: now < state.cameraPulseUntil,
           rejectSensor: now < state.rejectPulseUntil,
           estopOk: state.estopOk,
+          airOk: state.airOk,
           manualReject: state.manualReject,
           solenoid: state.manualReject || now < state.solenoidUntil,
-          lineRun: state.running && state.estopOk && !state.lineStop,
-          stackGreen: state.running && !state.lineStop && state.estopOk && state.rejectQueue.length === 0,
-          stackAmber: state.rejectQueue.length > 0 && !state.lineStop,
+          lineRun: lineMoving(),
+          stackGreen: lineMoving() && state.airOk && state.rejectQueue.length === 0,
+          stackAmber: state.airBypass || !state.airOk || state.rejectQueue.length > 0,
           stackRed: state.lineStop || !state.estopOk,
         };
 
@@ -958,13 +1040,24 @@
           el.className = document.getElementById(["lampRed", "lampAmber", "lampGreen"][i]).className;
         });
         document.getElementById("lampRun").className = "lamp" + (io.lineRun ? " on-green" : "");
-        document.getElementById("runLabel").textContent = io.lineRun
-          ? "RUNNING"
-          : state.lineStop
-            ? "STOPPED (cross-pack)"
-            : !state.estopOk
-              ? "E-STOP"
-              : "STOPPED";
+        document.getElementById("runLabel").textContent = state.lineStop
+          ? "STOPPED (cross-pack)"
+          : !state.estopOk
+            ? "E-STOP"
+            : state.airBypass
+              ? "AIR BYPASS"
+              : !state.airOk
+                ? "NO AIR"
+                : io.lineRun
+                  ? "RUNNING"
+                  : "STOPPED";
+        const airBtn = document.getElementById("btnAir");
+        const bypassBtn = document.getElementById("btnBypass");
+        airBtn.textContent = state.airOk ? "Lose air" : "Air back";
+        airBtn.classList.toggle("danger", !state.airOk);
+        bypassBtn.textContent = state.airBypass ? "Air bypass ON" : "Air bypass";
+        bypassBtn.classList.toggle("auto-on", state.airBypass);
+        bypassBtn.disabled = state.airOk;
 
         const counted = state.triggerCount;
         const status = document.getElementById("demoStatus");
@@ -972,7 +1065,13 @@
         if (status) {
           status.textContent = finished
             ? `Counted ${state.stats.total} packs — ${state.stats.pass} passed, ${state.stats.fail} failed, ${state.stats.rejected} rejected`
-            : `Counting demo — ${counted} of ${DEMO_BATCH.length} packs seen by the line`;
+            : state.demoBatchActive
+              ? `Counting demo — ${counted} of ${DEMO_BATCH.length} packs seen by the line`
+              : state.airBypass
+                ? "Air bypass — the pusher cannot reject"
+                : !state.airOk
+                  ? "Air lost — infeed and conveyor held"
+                  : "Line demo";
         }
         document.body.dataset.demo = state.demoBatchActive ? "running" : finished ? "done" : "idle";
         document.body.dataset.trigger = String(counted);
@@ -990,7 +1089,7 @@
         const w = canvas.parentElement.clientWidth;
         const h = canvas.parentElement.clientHeight;
 
-        if (state.demoBatchActive && state.running && state.estopOk && !state.lineStop && state.demoQueue.length > 0) {
+        if (state.demoBatchActive && lineMoving() && state.demoQueue.length > 0) {
           state.autoSpawnTimer += dt;
           if (state.autoSpawnTimer > 2600 / state.speed) {
             state.autoSpawnTimer = 0;
@@ -998,7 +1097,7 @@
             spawnKind(kind);
             log(`Demo pack ${state.stats.total} of ${DEMO_BATCH.length} (${kind})`);
           }
-        } else if (!state.demoBatchActive && state.running && state.estopOk && !state.lineStop) {
+        } else if (!state.demoBatchActive && lineMoving()) {
           state.autoSpawnTimer += dt;
           if (state.autoSpawnTimer > 2400 / state.speed) {
             state.autoSpawnTimer = 0;
@@ -1057,7 +1156,33 @@
         log(`Withhold Front: Back will publish, Front silent → timeout ${state.timeoutMs} ms → FAIL + reject`);
       };
       document.getElementById("btnEstop").onclick = () => { state.estopOk = false; state.running = false; log("E-STOP"); };
-      document.getElementById("btnReset").onclick = () => { state.lineStop = false; state.estopOk = true; log("Reset stop"); };
+      document.getElementById("btnReset").onclick = () => { state.lineStop = false; state.estopOk = true; log("Line reset — stop released"); };
+      document.getElementById("btnAir").onclick = () => {
+        state.airOk = !state.airOk;
+        if (state.airOk) {
+          state.airBypass = false;
+          log("Air restored — bypass cleared, pusher can reject again");
+        } else {
+          log("Air lost — infeed and conveyor stop until air returns or an admin turns on air bypass");
+        }
+      };
+      document.getElementById("btnBypass").onclick = () => {
+        if (state.airOk) return;
+        if (state.airBypass) {
+          state.airBypass = false;
+          log("Air bypass off — with air still lost, the line stops");
+          return;
+        }
+        const ok = window.confirm("Run the line without air?\n\nThe pusher cannot reject. Failed packs must be taken off by hand. The bypass ends when air comes back.");
+        if (!ok) return;
+        state.airBypass = true;
+        log("Air bypass ON — line runs, failed packs are removed by hand");
+      };
+      document.getElementById("btnClear").onclick = () => {
+        const ok = window.confirm("Clear the PLC queue?\n\nStop the infeed first and make sure no packs are between the product sensor and the reject station.\n\nThe line forgets every pack it is tracking and every reject waiting. A pack still on that stretch is pushed off.");
+        if (!ok) return;
+        clearPlcQueue();
+      };
       document.getElementById("btnManualReject").onclick = () => {
         state.manualReject = !state.manualReject;
         if (state.manualReject) pulse("solenoid", REJECT_PULSE_MS);
