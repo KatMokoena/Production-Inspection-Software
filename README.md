@@ -142,6 +142,8 @@ No install. Double-click `Open-3D.ps1`, or open `simulator/blendcor-3d-line-simu
 
 The left panel feeds bottles and runs scripted scenarios (normal production, a missed camera, a double pulse, air lost, Clear PLC queue, and others). `simulator/blendcor-3d-line-simulator-50cm.html` is the same line with the reject station 50 cm after the cameras.
 
+![3D line running, bottles passing the cameras and the reject station](gifs/simulator-3d.gif)
+
 To serve both layouts:
 
 ```powershell
@@ -152,14 +154,8 @@ Then open `http://localhost:8765/` for the installed line and `http://localhost:
 
 ## Dashboard
 
-The same 10-pack run, on the inspection dashboard. At 4 packs the yield is 75%. At 10 packs it is 80%: 8 passed, 2 failed.
+Recorded from the latest published app, Blendcor Label Inspection v1.1. The clip walks the admin screens: dashboard, comparison, SKU config, line timing, Calibrate, connections, and live images.
 
-The dashboard is the running product: SKU select, infeed, live front and back pictures, the checks for this job, defect breakdown, and the last 7 days. Supervisors and admins also open Comparison and SKU Config.
+On this PC the cameras and the PLC are not connected, so the counts stay at zero and those lights are offline. The pages are the current software.
 
-![Four packs counted: 3 passed, 1 failed](screenshots/software-counting.png)
-
-![Ten packs counted: 8 passed, 2 failed](screenshots/software-ten-counted.png)
-
-![Label comparison for the running product](screenshots/app/02-comparison.png)
-
-![SKU configuration](screenshots/app/03-sku-config.png)
+![Latest inspection app: dashboard, comparison, SKU config, timing, Calibrate, connections, live images](gifs/software-app.gif)
